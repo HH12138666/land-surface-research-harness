@@ -1,0 +1,23 @@
+{
+  "name": "agent-harness",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A minimal agent harness built from scratch in TypeScript",
+  "scripts": {
+    "start": "node src/cli.ts",
+    "dev": "node --watch src/cli.ts",
+    "ui": "node src/server.ts",
+    "dev:ui": "node --watch src/server.ts",
+    "tagdb:build": "node src/knowledge/build_cli.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.0"
+  },
+  "engines": {
+    "node": ">=22.6.0"
+  }
+}
