@@ -1,23 +1,42 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
-/** Controlled vocabulary for the earth-system research corpus (stage 1 tag DB). */
+/** Controlled vocabulary for the land-surface process corpus (groundwater = pluggable extension). */
 export const VOCABULARY = {
   category: [
-    "ParFlow + PF-CLM",
-    "其他数值模型",
-    "基础理论",
+    "陆面过程核心",
+    "地下水扩展模块",
     "代理模型与机器学习",
     "个人科研资料",
+  ],
+  module: [
+    "core_lsp",
+    "groundwater_extension",
+    "personal",
+  ],
+  process: [
+    "陆面过程",
+    "地表能量平衡",
+    "水循环",
+    "土壤水运动",
+    "蒸散发",
+    "径流与产流",
+    "积雪与冻土",
+    "植被-大气相互作用",
+    "地表-地下水耦合",
+    "溶质运移",
+    "气象驱动",
+    "数值方法",
   ],
   model: [
     "ParFlow",
     "PF-CLM",
+    "CLM",
+    "ERA5-Land",
     "MODFLOW 6",
     "PFLOTRAN",
     "HydroGeoSphere",
     "OpenGeoSys",
-    "ERA5-Land",
   ],
   doctype: [
     "user_manual",
@@ -38,10 +57,15 @@ export const VOCABULARY = {
     "general",
   ],
   topic: [
+    "陆面过程",
+    "地表能量平衡",
     "地下水",
     "水文",
     "土壤水",
     "地表-地下水耦合",
+    "蒸散发",
+    "积雪",
+    "植被",
     "土壤水力参数化",
     "溶质运移",
     "数值方法",
@@ -57,11 +81,19 @@ export const VOCABULARY = {
     "降水",
     "蒸散发",
     "径流",
-    "地下水位",
     "土壤含水率",
     "压力水头",
     "渗透系数",
     "温度",
+    "地表温度",
+    "土壤温度",
+    "净辐射",
+    "感热通量",
+    "潜热通量",
+    "叶面积指数",
+    "积雪水当量",
+    "地表反照率",
+    "地下水位",
   ],
   license: [
     "GNU FDL",
@@ -107,12 +139,14 @@ export interface TagRecord extends ManifestSource {
 }
 
 export interface TagDB {
-  schema_version: 1;
+  schema_version: 2;
   generated_at: string;
   vocabulary: typeof VOCABULARY;
   stats: {
     total: number;
     by_category: Record<string, number>;
+    by_module: Record<string, number>;
+    by_process: Record<string, number>;
     by_model: Record<string, number>;
     by_license_class: Record<string, number>;
   };
@@ -122,6 +156,8 @@ export interface TagDB {
 export interface TagQuery {
   q?: string;
   category?: string;
+  module?: string;
+  process?: string;
   model?: string;
   doctype?: string;
   topic?: string;
@@ -131,14 +167,26 @@ export interface TagQuery {
   limit?: number;
 }
 
+const CATEGORY_BY_SECTION: Record<string, string> = {
+  "ParFlow + PF-CLM": "陆面过程核心",
+  "基础理论": "陆面过程核心",
+  "其他数值模型": "地下水扩展模块",
+  "代理模型与机器学习": "代理模型与机器学习",
+  "个人科研资料": "个人科研资料",
+};
+
+const GROUNDWATER_MODELS = ["MODFLOW 6", "PFLOTRAN", "HydroGeoSphere", "OpenGeoSys"];
+const LSP_MODELS = ["ParFlow", "PF-CLM", "CLM", "ERA5-Land"];
+
 const MODEL_RULES: Array<[string, RegExp]> = [
   ["ParFlow", /parflow|pf-clm/i],
   ["PF-CLM", /pf-clm|pfsimulator\/clm/i],
+  ["CLM", /\bclm\b|community land model/i],
+  ["ERA5-Land", /era5-land/i],
   ["MODFLOW 6", /modflow[\s-]*6|\bmf6\b/i],
   ["PFLOTRAN", /pflotran/i],
   ["HydroGeoSphere", /hydrogeosphere|\bhgs_/i],
   ["OpenGeoSys", /opengeosys|\bogs_/i],
-  ["ERA5-Land", /era5-land/i],
 ];
 
 const DOCTYPE_RULES: Array<[string, RegExp]> = [
@@ -159,11 +207,30 @@ const DOCTYPE_RULES: Array<[string, RegExp]> = [
   ["html_portal", /\.html$/i],
 ];
 
-const TOPIC_RULES: Array<[string, RegExp]> = [
+const PROCESS_RULES: Array<[string, RegExp]> = [
+  ["地表能量平衡", /energy balance|net radiation|sensible heat|latent heat|能量平衡|感热|潜热|净辐射/i],
+  ["水循环", /water cycle|hydrolog|水循环|水文/i],
+  ["土壤水运动", /soil water|vadose|richards|土壤水|包气带|unsaturated/i],
+  ["蒸散发", /evapotranspiration|transpiration|蒸散发|蒸发/i],
+  ["径流与产流", /runoff|streamflow|径流|产流|watershed|流域/i],
+  ["积雪与冻土", /snow|frozen soil|permafrost|积雪|冻土/i],
+  ["植被-大气相互作用", /vegetation|canopy|land-atmosphere|植被|冠层|陆气/i],
   ["地表-地下水耦合", /coupling|coupled|地表-地下水|parflow|hydrogeosphere/i],
-  ["地下水", /groundwater|地下水|\bgwf\b|\bgwt\b|modflow|pflotran|溶质|water table/i],
+  ["溶质运移", /solute|transport|gwt|溶质|粒子追踪/i],
+  ["气象驱动", /era5|forcing|meteorolog|气象|驱动变量|climate/i],
+  ["数值方法", /finite difference|finite volume|finite element|\bfdm\b|\bfvm\b|\bfem\b|newton|multigrid|多重网格|numerical/i],
+];
+
+const TOPIC_RULES: Array<[string, RegExp]> = [
+  ["陆面过程", /land surface|parflow|pf-clm|era5-land|陆面/i],
+  ["地表能量平衡", /energy balance|radiation|sensible heat|latent heat|能量平衡|感热|潜热/i],
+  ["地表-地下水耦合", /coupling|coupled|地表-地下水|parflow|hydrogeosphere/i],
+  ["地下水", /groundwater|地下水|\bgwf\b|\bgwt\b|modflow|pflotran|water table/i],
   ["水文", /hydrolog|水文|runoff|径流|watershed|流域/i],
   ["土壤水", /soil|土壤|vadose|包气带|richards/i],
+  ["蒸散发", /evapotranspiration|蒸散发/i],
+  ["积雪", /snow|积雪|冻土/i],
+  ["植被", /vegetation|canopy|植被|冠层/i],
   ["土壤水力参数化", /van genuchten|mualem|brooks|swcc|soil hydraulic|水力参数|水力特性/i],
   ["溶质运移", /solute|transport|gwt|溶质|粒子追踪/i],
   ["数值方法", /finite difference|finite volume|finite element|\bfdm\b|\bfvm\b|\bfem\b|newton|multigrid|多重网格|数值方法|numerical/i],
@@ -180,11 +247,19 @@ const VARIABLE_RULES: Array<[string, RegExp]> = [
   ["降水", /precipitation|降水/i],
   ["蒸散发", /evapotranspiration|蒸散发/i],
   ["径流", /runoff|径流/i],
-  ["地下水位", /water table|groundwater level|地下水位/i],
   ["土壤含水率", /soil moisture|soil water content|含水率/i],
   ["压力水头", /pressure head|压力水头/i],
   ["渗透系数", /hydraulic conductivity|渗透系数|permeability/i],
   ["温度", /temperature|温度/i],
+  ["地表温度", /land surface temperature|land temperature|地表温度/i],
+  ["土壤温度", /soil temperature|土壤温度/i],
+  ["净辐射", /net radiation|净辐射/i],
+  ["感热通量", /sensible heat|感热/i],
+  ["潜热通量", /latent heat|潜热/i],
+  ["叶面积指数", /leaf area index|\blai\b|叶面积/i],
+  ["积雪水当量", /snow water equivalent|\bswe\b|积雪水当量/i],
+  ["地表反照率", /albedo|反照率/i],
+  ["地下水位", /water table|groundwater level|地下水位/i],
 ];
 
 const LICENSE_RULES: Array<[string, "open" | "restricted" | "review", RegExp]> = [
@@ -203,21 +278,30 @@ function haystack(source: ManifestSource, fields: Array<keyof ManifestSource>): 
   return fields.map((key) => String(source[key] ?? "")).join(" ");
 }
 
+function inferModule(section: string, models: string[]): string {
+  if (models.some((m) => GROUNDWATER_MODELS.includes(m))) return "groundwater_extension";
+  if (models.some((m) => LSP_MODELS.includes(m))) return "core_lsp";
+  if (section === "基础理论" || section === "代理模型与机器学习") return "core_lsp";
+  if (section === "个人科研资料") return "personal";
+  return "core_lsp";
+}
+
 export function tagSource(source: ManifestSource): Tags {
   const all = haystack(source, ["relpath", "item", "note", "version", "section"]);
   const semantic = haystack(source, ["relpath", "item", "note"]);
 
-  const category = VOCABULARY.category.includes(source.section as never)
-    ? [source.section]
-    : [];
-
+  const category = CATEGORY_BY_SECTION[source.section] ? [CATEGORY_BY_SECTION[source.section]!] : [];
   const models = MODEL_RULES.filter(([, re]) => re.test(all)).map(([tag]) => tag);
+  const module = [inferModule(source.section, models)];
 
   const doctypeHits = DOCTYPE_RULES.filter(([, re]) => re.test(all)).map(([tag]) => tag);
   if (/\.zip$/i.test(source.relpath) && !doctypeHits.includes("source_code")) {
     doctypeHits.push("source_code");
   }
   const doctype = doctypeHits.length ? doctypeHits : ["general"];
+
+  const processHits = PROCESS_RULES.filter(([, re]) => re.test(all)).map(([tag]) => tag);
+  const process = processHits.length ? ["陆面过程", ...processHits] : ["陆面过程"];
 
   const topics = TOPIC_RULES.filter(([, re]) => re.test(all)).map(([tag]) => tag);
   const variables = VARIABLE_RULES.filter(([, re]) => re.test(semantic)).map(([tag]) => tag);
@@ -228,6 +312,8 @@ export function tagSource(source: ManifestSource): Tags {
 
   return {
     category,
+    module,
+    process,
     model: models,
     doctype,
     topic: topics,
@@ -251,12 +337,14 @@ export function buildTagDB(manifest: Manifest, generatedAt?: string): TagDB {
     tags: tagSource(source),
   }));
   return {
-    schema_version: 1,
+    schema_version: 2,
     generated_at: generatedAt ?? new Date().toISOString(),
     vocabulary: VOCABULARY,
     stats: {
       total: records.length,
       by_category: countBy(records, "category"),
+      by_module: countBy(records, "module"),
+      by_process: countBy(records, "process"),
       by_model: countBy(records, "model"),
       by_license_class: countBy(records, "license_class"),
     },
@@ -267,6 +355,8 @@ export function buildTagDB(manifest: Manifest, generatedAt?: string): TagDB {
 export function queryTagDB(db: TagDB, query: TagQuery = {}): TagRecord[] {
   const exactDims: TagDimension[] = [
     "category",
+    "module",
+    "process",
     "model",
     "doctype",
     "topic",

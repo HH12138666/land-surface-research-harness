@@ -58,17 +58,29 @@ describe("Web UI server", () => {
     assert.equal(res.status, 200);
     assert.match(res.headers.get("content-type") ?? "", /text\/html/);
     const html = await res.text();
-    assert.match(html, /agent-harness/);
+    assert.match(html, /Land Surface Research Harness/);
+    assert.match(html, /执行轨迹/);
     assert.match(html, /text_delta/);
   });
 
   it("exposes state without leaking the API key", async () => {
     const res = await fetch(`${baseUrl}/api/state`);
-    const data = (await res.json()) as { config: Record<string, unknown>; tools: unknown[] };
+    const data = (await res.json()) as {
+      config: Record<string, unknown>;
+      tools: unknown[];
+      profile: { name: string };
+      plugins: unknown[];
+      bundles: string[];
+      hooks: string[];
+    };
     assert.equal(data.config.model, "fake-model");
     assert.equal(data.config.hasApiKey, true);
     assert.equal("apiKey" in data.config, false);
     assert.equal(data.tools.length, 9);
+    assert.equal(data.profile.name, "research");
+    assert.deepEqual(data.bundles, ["base", "knowledge"]);
+    assert.equal(data.plugins.length, 2);
+    assert.ok(data.hooks.includes("tool:before"));
   });
 
   it("updates config dynamically", async () => {
@@ -108,6 +120,38 @@ describe("Web UI server", () => {
     assert.equal(full.messages.filter((m) => m.role === "tool").length, 1);
     assert.equal(full.messages.at(-1)?.content, "Answer: hello");
     assert.equal(full.uiEvents.length, 3);
+  });
+
+  it("exposes append-only session log and execution trace", async () => {
+    const created = await fetch(`${baseUrl}/api/sessions`, { method: "POST", body: "{}" });
+    const { session } = (await created.json()) as { session: { id: string } };
+    const chatRes = await fetch(`${baseUrl}/api/sessions/${session.id}/chat`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content: "read hi.txt" }),
+    });
+    await chatRes.text(); // drain SSE to completion before inspecting the log
+
+    const res = await fetch(`${baseUrl}/api/sessions/${session.id}/log`);
+    assert.equal(res.status, 200);
+    const data = (await res.json()) as {
+      profile: string;
+      log: {
+        id: string;
+        events: Array<{ seq: number; type: string }>;
+        messages: unknown[];
+        trace: Array<{ kind: string; name?: string; status?: string }>;
+      };
+    };
+    assert.equal(data.profile, "research");
+    assert.equal(data.log.id, session.id);
+    assert.deepEqual(data.log.events.map((e) => e.seq), data.log.events.map((_, i) => i + 1));
+    assert.ok(data.log.events.some((e) => e.type === "system/prompt"));
+    assert.ok(data.log.events.some((e) => e.type === "tool/end"));
+    assert.equal(data.log.messages.length, 5);
+    const toolTrace = data.log.trace.find((t) => t.kind === "tool");
+    assert.equal(toolTrace?.name, "read_file");
+    assert.equal(toolTrace?.status, "ok");
   });
 
   it("returns 404 for unknown sessions", async () => {

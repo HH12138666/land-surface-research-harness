@@ -412,11 +412,12 @@ def write_outputs(records: list[dict]) -> None:
     MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
 
     lines = [
-        "# 地球系统科研资料库（Corpus）",
+        "# 陆面过程科研资料库（Corpus）",
         "",
         f"生成时间：{fetched_at}　|　已下载：{manifest['ok_count']}/{manifest['source_count']} 个官方文件",
         "",
-        "本目录按需求清单分组存放官方资料，可直接作为后续「标签数据库 + 更新通道」的原始文件层。",
+        "本目录以陆面过程（ParFlow / PF-CLM、ERA5-Land、基础理论、代理模型）为主线，"
+        "地下水模型资料作为可插拔扩展层；供「标签数据库 + 更新通道」使用。",
         "每个文件的来源 URL、版本、获取时间、SHA-256 与许可说明见 [`manifest.json`](manifest.json)。",
         "重新校验/增量更新：`python scripts/fetch_sources.py`（只在文件缺失或内容异常时下载）。",
         "",

@@ -17,12 +17,14 @@ export function registerKnowledgeTools(
   registry.register({
     name: "search_library",
     description:
-      "Search the earth-system / hydrology research corpus by controlled tags and keywords. Returns source paths, versions, tags and official URLs with provenance.",
+      "Search the land-surface process research corpus by controlled tags and keywords (groundwater models live under the groundwater_extension module). Returns source paths, versions, tags and official URLs with provenance.",
     parameters: {
       type: "object",
       properties: {
         q: { type: "string", description: "Free-text keyword (path, title, note, tags)" },
         category: { type: "string", enum: [...VOCABULARY.category] },
+        module: { type: "string", enum: [...VOCABULARY.module], description: "core_lsp | groundwater_extension | personal" },
+        process: { type: "string", enum: [...VOCABULARY.process] },
         model: { type: "string", enum: [...VOCABULARY.model] },
         doctype: { type: "string", enum: [...VOCABULARY.doctype] },
         topic: { type: "string", enum: [...VOCABULARY.topic] },
@@ -37,6 +39,8 @@ export function registerKnowledgeTools(
       const hits = queryTagDB(db, {
         q: typeof args.q === "string" ? args.q : undefined,
         category: typeof args.category === "string" ? args.category : undefined,
+        module: typeof args.module === "string" ? args.module : undefined,
+        process: typeof args.process === "string" ? args.process : undefined,
         model: typeof args.model === "string" ? args.model : undefined,
         doctype: typeof args.doctype === "string" ? args.doctype : undefined,
         topic: typeof args.topic === "string" ? args.topic : undefined,
@@ -112,6 +116,8 @@ export function registerKnowledgeTools(
         ([dim, values]) => `${dim} (${values.length}): ${values.join(", ")}`
       );
       lines.push("", `records: ${db.stats.total}`, `by category: ${JSON.stringify(db.stats.by_category)}`);
+      lines.push(`by module: ${JSON.stringify(db.stats.by_module)}`);
+      lines.push(`by process: ${JSON.stringify(db.stats.by_process)}`);
       lines.push(`by model: ${JSON.stringify(db.stats.by_model)}`);
       lines.push(`by license_class: ${JSON.stringify(db.stats.by_license_class)}`);
       return { content: lines.join("\n") };

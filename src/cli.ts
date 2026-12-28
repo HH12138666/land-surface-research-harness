@@ -2,10 +2,10 @@
 import readline from "node:readline/promises";
 import path from "node:path";
 import { Agent, buildSystemPrompt } from "./agent.ts";
+import { createRuntime } from "./plugins.ts";
 import { OpenAICompatibleProvider } from "./provider.ts";
-import { createBuiltinTools } from "./tools/builtins.ts";
-import { registerKnowledgeTools } from "./tools/knowledge.ts";
-import type { AgentEvent, ChatMessage } from "./types.ts";
+import { SessionLog } from "./session-log.ts";
+import type { AgentEvent } from "./types.ts";
 
 interface CliArgs {
   model: string;
@@ -15,12 +15,13 @@ interface CliArgs {
   contextBudget: number;
   cwd: string;
   prompt?: string;
+  profile?: string;
   stream: boolean;
   verbose: boolean;
   help: boolean;
 }
 
-const HELP = `agent-harness — minimal agent loop, built from scratch
+const HELP = `land-surface-research-harness — plugin-based agent loop
 
 Usage:
   npm start -- [options]
@@ -33,12 +34,13 @@ Options:
       --max-turns <n>        Max agent loop iterations (default: 12)
       --context-budget <n>   Approximate token budget for visible history (default: 24000)
       --cwd <dir>            Workspace root for tools (default: current directory)
+      --profile <name>       Plugin profile: core, research, full (env: RUNTIME_PROFILE)
   -p, --prompt <text>        Run one prompt non-interactively
       --no-stream            Disable SSE streaming
       --verbose              Print full tool arguments and outputs
   -h, --help                 Show this help
 
-Interactive commands: /help, /tools, /clear, /exit
+Interactive commands: /help, /tools, /log, /clear, /exit
 `;
 
 function parseArgs(argv: string[]): CliArgs {
@@ -79,6 +81,7 @@ function parseArgs(argv: string[]): CliArgs {
     contextBudget: num("--context-budget", 24_000),
     cwd: path.resolve(String(parsed["--cwd"] ?? process.cwd())),
     prompt: typeof parsed["--prompt"] === "string" ? parsed["--prompt"] : undefined,
+    profile: typeof parsed["--profile"] === "string" ? parsed["--profile"] : undefined,
     stream: parsed["--no-stream"] !== true,
     verbose: parsed["--verbose"] === true,
     help: parsed["--help"] === true,
@@ -122,7 +125,8 @@ async function main(): Promise<void> {
     return;
   }
 
-  const tools = registerKnowledgeTools(createBuiltinTools(), path.join(opts.cwd, "corpus"));
+  const runtime = createRuntime(opts.profile, { cwd: opts.cwd });
+  const tools = runtime.tools;
   const provider = new OpenAICompatibleProvider({
     apiKey: opts.apiKey,
     baseUrl: opts.baseUrl,
@@ -132,22 +136,29 @@ async function main(): Promise<void> {
   const agent = new Agent({
     provider,
     tools,
+    hooks: runtime.hooks,
     systemPrompt: buildSystemPrompt(opts.model, opts.cwd),
     maxTurns: opts.maxTurns,
     contextBudget: opts.contextBudget,
     cwd: opts.cwd,
   });
 
-  const history: ChatMessage[] = [{ role: "system", content: agent.systemPrompt }];
+  const newLog = (): SessionLog => {
+    const log = new SessionLog();
+    log.append({ type: "session/create", profile: runtime.profile.name, model: opts.model });
+    log.append({ type: "system/prompt", content: agent.systemPrompt });
+    return log;
+  };
+  let log = newLog();
   const onEvent = makeEventHandler(opts);
   let activeController: AbortController | undefined;
 
   const runOnce = async (input: string): Promise<void> => {
-    history.push({ role: "user", content: input });
+    log.append({ type: "user/message", content: input });
     activeController = new AbortController();
     let streamed = "";
     try {
-      const result = await agent.run(history, {
+      const result = await agent.runWithSession(log, {
         signal: activeController.signal,
         onEvent: (event) => {
           if (event.type === "text_delta") streamed += event.delta;
@@ -158,8 +169,9 @@ async function main(): Promise<void> {
         process.stdout.write(`${result.text}\n`);
       }
     } catch (err) {
-      history.pop(); // do not keep a failed turn in context
-      process.stdout.write(`\n[error] ${err instanceof Error ? err.message : String(err)}\n`);
+      const message = err instanceof Error ? err.message : String(err);
+      log.append({ type: "error", message });
+      process.stdout.write(`\n[error] ${message}\n`);
     } finally {
       activeController = undefined;
     }
@@ -171,7 +183,7 @@ async function main(): Promise<void> {
   }
 
   process.stdout.write(
-    `agent-harness v0.1  |  model=${opts.model}  |  tools=${tools.list().length}  |  cwd=${opts.cwd}\n` +
+    `land-surface-research-harness  |  profile=${runtime.profile.name}  |  model=${opts.model}  |  tools=${tools.list().length}  |  cwd=${opts.cwd}\n` +
     `Type /help for commands, /exit to quit.\n`,
   );
 
@@ -191,16 +203,24 @@ async function main(): Promise<void> {
     if (!input) continue;
     if (input === "/exit" || input === "/quit") break;
     if (input === "/clear") {
-      history.length = 1;
-      process.stdout.write("Context cleared.\n");
+      log = newLog();
+      process.stdout.write("Context cleared (new append-only session log).\n");
       continue;
     }
     if (input === "/tools") {
       for (const t of tools.list()) process.stdout.write(`  ${t.name}: ${t.description}\n`);
       continue;
     }
+    if (input === "/log") {
+      const trace = log.deriveTrace();
+      process.stdout.write(`Session log: ${log.all().length} events, ${trace.length} trace entries\n`);
+      for (const e of trace) {
+        process.stdout.write(`  #${e.seq} [turn ${e.turn}] ${e.kind}${e.name ? `:${e.name}` : ""}${e.status ? ` (${e.status})` : ""}${e.durationMs !== undefined ? ` ${e.durationMs}ms` : ""}\n`);
+      }
+      continue;
+    }
     if (input === "/help") {
-      process.stdout.write("  /tools  list tools\n  /clear  clear conversation history\n  /exit   quit\n");
+      process.stdout.write("  /tools  list tools\n  /log    show append-only execution trace\n  /clear  clear conversation history\n  /exit   quit\n");
       continue;
     }
     await runOnce(input);

@@ -4,10 +4,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomUUID } from "node:crypto";
 import { Agent, buildSystemPrompt } from "./agent.ts";
+import { createRuntime } from "./plugins.ts";
 import { OpenAICompatibleProvider } from "./provider.ts";
-import { createBuiltinTools } from "./tools/builtins.ts";
-import { registerKnowledgeTools } from "./tools/knowledge.ts";
-import type { AgentEvent, ChatMessage, ModelProvider } from "./types.ts";
+import { SessionLog } from "./session-log.ts";
+import type { AgentEvent, ModelProvider } from "./types.ts";
 
 export interface ServerConfig {
   model: string;
@@ -23,9 +23,17 @@ interface Session {
   id: string;
   title: string;
   createdAt: number;
-  messages: ChatMessage[];
+  log: SessionLog;
   uiEvents: AgentEvent[];
 }
+
+const latestSystemPrompt = (log: SessionLog): string | undefined => {
+  for (let i = log.all().length - 1; i >= 0; i--) {
+    const e = log.all()[i]!;
+    if (e.type === "system/prompt") return e.content;
+  }
+  return undefined;
+};
 
 export interface CreateServerOptions {
   config?: Partial<ServerConfig>;
@@ -48,7 +56,8 @@ export function createAppServer(options: CreateServerOptions = {}): http.Server 
     stream: true,
     ...options.config,
   };
-  const tools = registerKnowledgeTools(createBuiltinTools(), path.join(cwd, "corpus"));
+  const runtime = createRuntime(process.env.RUNTIME_PROFILE, { cwd });
+  const tools = runtime.tools;
   const providerFactory = options.providerFactory ?? ((c: ServerConfig) =>
     new OpenAICompatibleProvider({
       apiKey: c.apiKey,
@@ -74,7 +83,7 @@ export function createAppServer(options: CreateServerOptions = {}): http.Server 
   const summaries = () =>
     [...sessions.values()]
       .sort((a, b) => b.createdAt - a.createdAt)
-      .map((s) => ({ id: s.id, title: s.title, createdAt: s.createdAt, messageCount: s.messages.length - 1 }));
+      .map((s) => ({ id: s.id, title: s.title, createdAt: s.createdAt, messageCount: s.log.deriveMessages().length - 1 }));
 
   const corsHeaders = (req: http.IncomingMessage): Record<string, string> => {
     const origin = req.headers.origin;
@@ -133,6 +142,10 @@ export function createAppServer(options: CreateServerOptions = {}): http.Server 
       if (p === "/api/state" && method === "GET") {
         sendJSON(req, res, 200, {
           config: publicConfig(),
+          profile: runtime.profile,
+          bundles: runtime.bundles,
+          plugins: runtime.plugins.map((p) => ({ name: p.name, bundle: p.bundle, description: p.description })),
+          hooks: runtime.hooks.names(),
           tools: tools.toSpecs(),
           sessions: summaries(),
         });
@@ -163,11 +176,15 @@ export function createAppServer(options: CreateServerOptions = {}): http.Server 
       }
 
       if (p === "/api/sessions" && method === "POST") {
+        const id = randomUUID();
+        const log = new SessionLog(id);
+        log.append({ type: "session/create", profile: runtime.profile.name, model: config.model });
+        log.append({ type: "system/prompt", content: buildSystemPrompt(config.model, config.cwd) });
         const session: Session = {
-          id: randomUUID(),
+          id,
           title: "New conversation",
           createdAt: Date.now(),
-          messages: [{ role: "system", content: buildSystemPrompt(config.model, config.cwd) }],
+          log,
           uiEvents: [],
         };
         sessions.set(session.id, session);
@@ -176,7 +193,9 @@ export function createAppServer(options: CreateServerOptions = {}): http.Server 
           if (oldest) sessions.delete(oldest);
           else break;
         }
-        sendJSON(req, res, 201, { session });
+        sendJSON(req, res, 201, {
+          session: { id: session.id, title: session.title, createdAt: session.createdAt, messages: [], uiEvents: [] },
+        });
         return;
       }
 
@@ -189,7 +208,15 @@ export function createAppServer(options: CreateServerOptions = {}): http.Server 
           return;
         }
         if (method === "GET") {
-          sendJSON(req, res, 200, { session });
+          sendJSON(req, res, 200, {
+            session: {
+              id: session.id,
+              title: session.title,
+              createdAt: session.createdAt,
+              messages: session.log.deriveMessages(),
+              uiEvents: session.uiEvents,
+            },
+          });
           return;
         }
         if (method === "DELETE") {
@@ -197,6 +224,17 @@ export function createAppServer(options: CreateServerOptions = {}): http.Server 
           sendJSON(req, res, 200, { ok: true });
           return;
         }
+      }
+
+      const logMatch = /^\/api\/sessions\/([^/]+)\/log$/.exec(p);
+      if (logMatch && method === "GET") {
+        const session = sessions.get(logMatch[1]!);
+        if (!session) {
+          sendJSON(req, res, 404, { error: "Session not found" });
+          return;
+        }
+        sendJSON(req, res, 200, { profile: runtime.profile.name, log: session.log.toJSON() });
+        return;
       }
 
       const chatMatch = /^\/api\/sessions\/([^/]+)\/chat$/.exec(p);
@@ -232,23 +270,27 @@ export function createAppServer(options: CreateServerOptions = {}): http.Server 
         });
         sendSSE(res, "start", { sessionId: id });
 
-        if (session.messages.length === 1) {
+        const prompt = buildSystemPrompt(config.model, config.cwd);
+        if (latestSystemPrompt(session.log) !== prompt) {
+          session.log.append({ type: "system/prompt", content: prompt });
+        }
+        if (session.log.deriveMessages().filter((m) => m.role === "user").length === 0) {
           session.title = content.length > 36 ? `${content.slice(0, 36)}...` : content;
         }
-        session.messages.push({ role: "user", content });
-        session.messages[0] = { role: "system", content: buildSystemPrompt(config.model, config.cwd) };
+        session.log.append({ type: "user/message", content });
 
         const agent = new Agent({
           provider: providerFactory(config),
           tools,
-          systemPrompt: buildSystemPrompt(config.model, config.cwd),
+          hooks: runtime.hooks,
+          systemPrompt: prompt,
           maxTurns: config.maxTurns,
           contextBudget: config.contextBudget,
           cwd: config.cwd,
         });
 
         try {
-          const result = await agent.run(session.messages, {
+          const result = await agent.runWithSession(session.log, {
             signal: controller.signal,
             onEvent: (event: AgentEvent) => {
               if (event.type !== "text_delta" && event.type !== "turn") session.uiEvents.push(event);
@@ -260,8 +302,8 @@ export function createAppServer(options: CreateServerOptions = {}): http.Server 
             session.uiEvents.push({ type: "done", reason: result.reason, turns: result.turns });
           }
         } catch (err) {
-          session.messages.pop();
           const message = err instanceof Error ? err.message : String(err);
+          session.log.append({ type: "error", message });
           session.uiEvents.push({ type: "error", message });
           sendSSE(res, "error", { message });
         } finally {
@@ -298,6 +340,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const server = createAppServer();
   server.listen(port, "127.0.0.1", () => {
     const addr = server.address() as { port: number };
-    process.stdout.write(`agent-harness UI: http://127.0.0.1:${addr.port}\n`);
+    process.stdout.write(`land-surface-research-harness UI: http://127.0.0.1:${addr.port} (profile=${process.env.RUNTIME_PROFILE ?? "research"})\n`);
   });
 }

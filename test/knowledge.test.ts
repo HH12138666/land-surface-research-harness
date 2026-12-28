@@ -38,19 +38,21 @@ describe("Tag DB", () => {
       note: "GNU FDL；含用户手册、模型方程、输入键、Python API、安装指南、CLM 驱动与算例",
     });
     assert.ok(tags.model.includes("ParFlow"));
-    assert.ok(tags.model.includes("PF-CLM"));
     assert.ok(tags.doctype.includes("user_manual"));
     assert.ok(tags.doctype.includes("input_keys"));
     assert.ok(tags.doctype.includes("python_api"));
+    assert.deepEqual(tags.module, ["core_lsp"]);
+    assert.ok(tags.process.includes("陆面过程"));
     assert.deepEqual(tags.license, ["GNU FDL"]);
     assert.deepEqual(tags.license_class, ["open"]);
   });
 
-  it("marks restricted HydroGeoSphere manuals for compliance", () => {
+  it("marks restricted HydroGeoSphere manuals as groundwater extension", () => {
     const rec = db.records.find((r) => r.relpath.includes("HGS_Theory_Manual"));
     assert.ok(rec);
     assert.deepEqual(rec.tags.license_class, ["restricted"]);
     assert.deepEqual(rec.tags.model, ["HydroGeoSphere"]);
+    assert.deepEqual(rec.tags.module, ["groundwater_extension"]);
   });
 
   it("keeps every generated tag inside the controlled vocabulary", () => {
@@ -74,6 +76,12 @@ describe("Tag DB", () => {
     const openOnly = queryTagDB(db, { license_class: "open", limit: 3 });
     assert.equal(openOnly.length, 3);
     assert.ok(openOnly.every((r) => r.tags.license_class.includes("open")));
+
+    const lsp = queryTagDB(db, { module: "core_lsp" });
+    const gw = queryTagDB(db, { module: "groundwater_extension" });
+    assert.equal(lsp.length + gw.length, db.stats.total);
+    assert.ok(gw.every((r) => r.tags.category.includes("地下水扩展模块")));
+    assert.ok(queryTagDB(db, { process: "地表-地下水耦合" }).length > 0);
   });
 
   it("loads the generated tagdb.json consistently with manifest.json", async () => {
@@ -105,6 +113,7 @@ describe("Knowledge tools", () => {
   it("list_vocabulary exposes dimension values and stats", async () => {
     const res = await tools.execute(call("list_vocabulary", {}), ctx);
     assert.match(res.content, /records: 41/);
+    assert.match(res.content, /by module:/);
     assert.match(res.content, /license_class \(3\)/);
 
     const dim = await tools.execute(call("list_vocabulary", { dimension: "model" }), ctx);

@@ -11,5 +11,6 @@ await fs.writeFile(path.join(corpusRoot, "tagdb.json"), `${JSON.stringify(db, nu
 
 console.log(`tagdb built: ${db.stats.total} records -> ${path.join(corpusRoot, "tagdb.json")}`);
 console.log("by category:", JSON.stringify(db.stats.by_category));
+console.log("by module:", JSON.stringify(db.stats.by_module));
 console.log("by model:", JSON.stringify(db.stats.by_model));
 console.log("by license_class:", JSON.stringify(db.stats.by_license_class));

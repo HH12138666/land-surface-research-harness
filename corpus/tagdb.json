@@ -1,22 +1,41 @@
 {
-  "schema_version": 1,
-  "generated_at": "2026-12-28T04:26:39.213Z",
+  "schema_version": 2,
+  "generated_at": "2026-12-28T07:05:37.698Z",
   "vocabulary": {
     "category": [
-      "ParFlow + PF-CLM",
-      "其他数值模型",
-      "基础理论",
+      "陆面过程核心",
+      "地下水扩展模块",
       "代理模型与机器学习",
       "个人科研资料"
+    ],
+    "module": [
+      "core_lsp",
+      "groundwater_extension",
+      "personal"
+    ],
+    "process": [
+      "陆面过程",
+      "地表能量平衡",
+      "水循环",
+      "土壤水运动",
+      "蒸散发",
+      "径流与产流",
+      "积雪与冻土",
+      "植被-大气相互作用",
+      "地表-地下水耦合",
+      "溶质运移",
+      "气象驱动",
+      "数值方法"
     ],
     "model": [
       "ParFlow",
       "PF-CLM",
+      "CLM",
+      "ERA5-Land",
       "MODFLOW 6",
       "PFLOTRAN",
       "HydroGeoSphere",
-      "OpenGeoSys",
-      "ERA5-Land"
+      "OpenGeoSys"
     ],
     "doctype": [
       "user_manual",
@@ -37,10 +56,15 @@
       "general"
     ],
     "topic": [
+      "陆面过程",
+      "地表能量平衡",
       "地下水",
       "水文",
       "土壤水",
       "地表-地下水耦合",
+      "蒸散发",
+      "积雪",
+      "植被",
       "土壤水力参数化",
       "溶质运移",
       "数值方法",
@@ -56,11 +80,19 @@
       "降水",
       "蒸散发",
       "径流",
-      "地下水位",
       "土壤含水率",
       "压力水头",
       "渗透系数",
-      "温度"
+      "温度",
+      "地表温度",
+      "土壤温度",
+      "净辐射",
+      "感热通量",
+      "潜热通量",
+      "叶面积指数",
+      "积雪水当量",
+      "地表反照率",
+      "地下水位"
     ],
     "license": [
       "GNU FDL",
@@ -83,15 +115,28 @@
   "stats": {
     "total": 41,
     "by_category": {
-      "ParFlow + PF-CLM": 4,
-      "其他数值模型": 20,
-      "基础理论": 6,
+      "陆面过程核心": 10,
+      "地下水扩展模块": 20,
       "代理模型与机器学习": 9,
       "个人科研资料": 2
+    },
+    "by_module": {
+      "core_lsp": 21,
+      "groundwater_extension": 20
+    },
+    "by_process": {
+      "陆面过程": 41,
+      "地表-地下水耦合": 10,
+      "数值方法": 23,
+      "溶质运移": 3,
+      "水循环": 1,
+      "土壤水运动": 4,
+      "气象驱动": 2
     },
     "by_model": {
       "ParFlow": 9,
       "PF-CLM": 6,
+      "CLM": 5,
       "MODFLOW 6": 11,
       "PFLOTRAN": 4,
       "HydroGeoSphere": 3,
@@ -117,11 +162,19 @@
       "sha256": "01abff575907fd3225fd1cc7463ca713e86b27dbe6ef907cb41c10fddf6dc71c",
       "tags": {
         "category": [
-          "ParFlow + PF-CLM"
+          "陆面过程核心"
+        ],
+        "module": [
+          "core_lsp"
+        ],
+        "process": [
+          "陆面过程",
+          "地表-地下水耦合"
         ],
         "model": [
           "ParFlow",
-          "PF-CLM"
+          "PF-CLM",
+          "CLM"
         ],
         "doctype": [
           "user_manual",
@@ -129,6 +182,7 @@
           "input_keys"
         ],
         "topic": [
+          "陆面过程",
           "地表-地下水耦合",
           "方程与理论"
         ],
@@ -153,16 +207,25 @@
       "sha256": "492942b56647eb97dd684ac0016ff8d17ae5bde000ab4d99a56a0fe2e235a48c",
       "tags": {
         "category": [
-          "ParFlow + PF-CLM"
+          "陆面过程核心"
+        ],
+        "module": [
+          "core_lsp"
+        ],
+        "process": [
+          "陆面过程",
+          "地表-地下水耦合"
         ],
         "model": [
           "ParFlow",
-          "PF-CLM"
+          "PF-CLM",
+          "CLM"
         ],
         "doctype": [
           "user_manual"
         ],
         "topic": [
+          "陆面过程",
           "地表-地下水耦合"
         ],
         "variable": [],
@@ -186,16 +249,25 @@
       "sha256": "3a751407769257d227e1e7ce292e2a71fa49d1be61c1cf00193953985515f71c",
       "tags": {
         "category": [
-          "ParFlow + PF-CLM"
+          "陆面过程核心"
+        ],
+        "module": [
+          "core_lsp"
+        ],
+        "process": [
+          "陆面过程",
+          "地表-地下水耦合"
         ],
         "model": [
           "ParFlow",
-          "PF-CLM"
+          "PF-CLM",
+          "CLM"
         ],
         "doctype": [
           "release_notes"
         ],
         "topic": [
+          "陆面过程",
           "地表-地下水耦合"
         ],
         "variable": [],
@@ -219,11 +291,19 @@
       "sha256": "7143aa394a99b1e0e575330c643e6fa16da669af21d5a56710559ea60b291afa",
       "tags": {
         "category": [
-          "ParFlow + PF-CLM"
+          "陆面过程核心"
+        ],
+        "module": [
+          "core_lsp"
+        ],
+        "process": [
+          "陆面过程",
+          "地表-地下水耦合"
         ],
         "model": [
           "ParFlow",
-          "PF-CLM"
+          "PF-CLM",
+          "CLM"
         ],
         "doctype": [
           "reference",
@@ -233,6 +313,7 @@
           "source_code"
         ],
         "topic": [
+          "陆面过程",
           "地表-地下水耦合"
         ],
         "variable": [],
@@ -256,7 +337,14 @@
       "sha256": "127834434dee0f79ccba62e200ecedf9ece094341710f39b9d5e2168953fd51b",
       "tags": {
         "category": [
-          "其他数值模型"
+          "地下水扩展模块"
+        ],
+        "module": [
+          "groundwater_extension"
+        ],
+        "process": [
+          "陆面过程",
+          "数值方法"
         ],
         "model": [
           "MODFLOW 6"
@@ -291,7 +379,14 @@
       "sha256": "7559c3e6fd150c88af22ff12fcabfbd53811d62164e00348103e0a1016a190bf",
       "tags": {
         "category": [
-          "其他数值模型"
+          "地下水扩展模块"
+        ],
+        "module": [
+          "groundwater_extension"
+        ],
+        "process": [
+          "陆面过程",
+          "数值方法"
         ],
         "model": [
           "MODFLOW 6"
@@ -326,7 +421,14 @@
       "sha256": "d6125634e3e9c263a3ba5ab0b4560aa00c852fa5f617dc10b61b7122b2161367",
       "tags": {
         "category": [
-          "其他数值模型"
+          "地下水扩展模块"
+        ],
+        "module": [
+          "groundwater_extension"
+        ],
+        "process": [
+          "陆面过程",
+          "数值方法"
         ],
         "model": [
           "MODFLOW 6"
@@ -359,7 +461,14 @@
       "sha256": "4ba3bc9ca5d175d6e22b6cde7b2b2093284aff6ab582b8273cf074ff9b35bf4d",
       "tags": {
         "category": [
-          "其他数值模型"
+          "地下水扩展模块"
+        ],
+        "module": [
+          "groundwater_extension"
+        ],
+        "process": [
+          "陆面过程",
+          "数值方法"
         ],
         "model": [
           "MODFLOW 6"
@@ -393,7 +502,15 @@
       "sha256": "6f5af65ec086496119701be9369530e02d5ab6ef71e9562a9ea7235cead22c36",
       "tags": {
         "category": [
-          "其他数值模型"
+          "地下水扩展模块"
+        ],
+        "module": [
+          "groundwater_extension"
+        ],
+        "process": [
+          "陆面过程",
+          "溶质运移",
+          "数值方法"
         ],
         "model": [
           "MODFLOW 6"
@@ -428,7 +545,14 @@
       "sha256": "18285bb11fdca522cc76c5e3ec15ad7dd839cee277a1b3763cb63a9c320be03c",
       "tags": {
         "category": [
-          "其他数值模型"
+          "地下水扩展模块"
+        ],
+        "module": [
+          "groundwater_extension"
+        ],
+        "process": [
+          "陆面过程",
+          "数值方法"
         ],
         "model": [
           "MODFLOW 6"
@@ -462,7 +586,15 @@
       "sha256": "0ce92b8c93496f52fe3e817a2633674018052b16695ebe54ae3ae0a43c2eca81",
       "tags": {
         "category": [
-          "其他数值模型"
+          "地下水扩展模块"
+        ],
+        "module": [
+          "groundwater_extension"
+        ],
+        "process": [
+          "陆面过程",
+          "溶质运移",
+          "数值方法"
         ],
         "model": [
           "MODFLOW 6"
@@ -497,7 +629,14 @@
       "sha256": "752556ab93641706540e97490669015b8aedb89b253213435a8912a07e51d304",
       "tags": {
         "category": [
-          "其他数值模型"
+          "地下水扩展模块"
+        ],
+        "module": [
+          "groundwater_extension"
+        ],
+        "process": [
+          "陆面过程",
+          "数值方法"
         ],
         "model": [
           "MODFLOW 6"
@@ -530,7 +669,14 @@
       "sha256": "ba59f8ca397091f134fae6727287266346da5114986eaf6e512ae0836a2e7d9f",
       "tags": {
         "category": [
-          "其他数值模型"
+          "地下水扩展模块"
+        ],
+        "module": [
+          "groundwater_extension"
+        ],
+        "process": [
+          "陆面过程",
+          "数值方法"
         ],
         "model": [
           "MODFLOW 6"
@@ -564,7 +710,14 @@
       "sha256": "8e080d821e1b2438caa14b675e5013c45f30e7e167eb505773eeed362ebee1a5",
       "tags": {
         "category": [
-          "其他数值模型"
+          "地下水扩展模块"
+        ],
+        "module": [
+          "groundwater_extension"
+        ],
+        "process": [
+          "陆面过程",
+          "数值方法"
         ],
         "model": [
           "MODFLOW 6"
@@ -598,7 +751,14 @@
       "sha256": "d38e4f46524361a661e9f901a3b37f0af9d2acc14f761d2d87a434674bd98ccb",
       "tags": {
         "category": [
-          "其他数值模型"
+          "地下水扩展模块"
+        ],
+        "module": [
+          "groundwater_extension"
+        ],
+        "process": [
+          "陆面过程",
+          "数值方法"
         ],
         "model": [
           "MODFLOW 6"
@@ -633,7 +793,14 @@
       "sha256": "21bc39ece8b7cf2edf93013c18b63423ea3821d07c66ad55831e57737d0b9bdd",
       "tags": {
         "category": [
-          "其他数值模型"
+          "地下水扩展模块"
+        ],
+        "module": [
+          "groundwater_extension"
+        ],
+        "process": [
+          "陆面过程",
+          "数值方法"
         ],
         "model": [
           "PFLOTRAN"
@@ -668,7 +835,14 @@
       "sha256": "6bd963ea53cce500363215409821f00388274c0f5eaf771fc1a3c6c4631ed7ba",
       "tags": {
         "category": [
-          "其他数值模型"
+          "地下水扩展模块"
+        ],
+        "module": [
+          "groundwater_extension"
+        ],
+        "process": [
+          "陆面过程",
+          "数值方法"
         ],
         "model": [
           "PFLOTRAN"
@@ -702,7 +876,14 @@
       "sha256": "041a013141d95264fcc7755a7c188c464e1427fb50a5e701bc203587e5eb4b33",
       "tags": {
         "category": [
-          "其他数值模型"
+          "地下水扩展模块"
+        ],
+        "module": [
+          "groundwater_extension"
+        ],
+        "process": [
+          "陆面过程",
+          "数值方法"
         ],
         "model": [
           "PFLOTRAN"
@@ -736,7 +917,14 @@
       "sha256": "c8bf7285dfc7728a4bdb69db242c3dd9c31c06408e520845c9c941df25c40b1e",
       "tags": {
         "category": [
-          "其他数值模型"
+          "地下水扩展模块"
+        ],
+        "module": [
+          "groundwater_extension"
+        ],
+        "process": [
+          "陆面过程",
+          "数值方法"
         ],
         "model": [
           "PFLOTRAN"
@@ -774,7 +962,15 @@
       "sha256": "b31deead6e89589c21066aaaa1a153d49b79845fdc43c4d756e499b8628c07e6",
       "tags": {
         "category": [
-          "其他数值模型"
+          "地下水扩展模块"
+        ],
+        "module": [
+          "groundwater_extension"
+        ],
+        "process": [
+          "陆面过程",
+          "地表-地下水耦合",
+          "数值方法"
         ],
         "model": [
           "HydroGeoSphere"
@@ -810,7 +1006,15 @@
       "sha256": "4e95e4a657753953752f81ed69cf9e3d2824c028ccf8bd14b2a548444e48c2b1",
       "tags": {
         "category": [
-          "其他数值模型"
+          "地下水扩展模块"
+        ],
+        "module": [
+          "groundwater_extension"
+        ],
+        "process": [
+          "陆面过程",
+          "地表-地下水耦合",
+          "数值方法"
         ],
         "model": [
           "HydroGeoSphere"
@@ -846,7 +1050,15 @@
       "sha256": "e3ce08470d6cba039d81925ef5b249c85492f6d551c26511b0e4459422491d5a",
       "tags": {
         "category": [
-          "其他数值模型"
+          "地下水扩展模块"
+        ],
+        "module": [
+          "groundwater_extension"
+        ],
+        "process": [
+          "陆面过程",
+          "地表-地下水耦合",
+          "数值方法"
         ],
         "model": [
           "HydroGeoSphere"
@@ -882,7 +1094,15 @@
       "sha256": "d34b2b686e16a2ccf9e7157ee826acabd1ef6f3bb4f6320db058c1a9174525a0",
       "tags": {
         "category": [
-          "其他数值模型"
+          "地下水扩展模块"
+        ],
+        "module": [
+          "groundwater_extension"
+        ],
+        "process": [
+          "陆面过程",
+          "水循环",
+          "数值方法"
         ],
         "model": [
           "OpenGeoSys"
@@ -916,7 +1136,14 @@
       "sha256": "a340431c6298df32810cb379e5037ec5e9834c8201e13b7946ecd6fd3b99fda1",
       "tags": {
         "category": [
-          "其他数值模型"
+          "地下水扩展模块"
+        ],
+        "module": [
+          "groundwater_extension"
+        ],
+        "process": [
+          "陆面过程",
+          "数值方法"
         ],
         "model": [
           "OpenGeoSys"
@@ -949,7 +1176,16 @@
       "sha256": "a430e5d009df778bd767a737c266089400fb69a287272e6c51cf659bbd4a5e4c",
       "tags": {
         "category": [
-          "基础理论"
+          "陆面过程核心"
+        ],
+        "module": [
+          "core_lsp"
+        ],
+        "process": [
+          "陆面过程",
+          "土壤水运动",
+          "溶质运移",
+          "数值方法"
         ],
         "model": [],
         "doctype": [
@@ -983,7 +1219,14 @@
       "sha256": "1e7767b0d8946fd0cc115b1c15a975af450e402a6ea9b35850a843b01a9142dd",
       "tags": {
         "category": [
-          "基础理论"
+          "陆面过程核心"
+        ],
+        "module": [
+          "core_lsp"
+        ],
+        "process": [
+          "陆面过程",
+          "土壤水运动"
         ],
         "model": [],
         "doctype": [
@@ -1016,7 +1259,14 @@
       "sha256": "459823eda960771e570085aeb0194e4dc81265f0d7fa90b6eb2b121dda198e2c",
       "tags": {
         "category": [
-          "基础理论"
+          "陆面过程核心"
+        ],
+        "module": [
+          "core_lsp"
+        ],
+        "process": [
+          "陆面过程",
+          "土壤水运动"
         ],
         "model": [],
         "doctype": [
@@ -1049,7 +1299,14 @@
       "sha256": "31dec35e6539ec2aa8b3d44b3a642eb4b76e70996b32927a08ad12d478cff0b5",
       "tags": {
         "category": [
-          "基础理论"
+          "陆面过程核心"
+        ],
+        "module": [
+          "core_lsp"
+        ],
+        "process": [
+          "陆面过程",
+          "数值方法"
         ],
         "model": [],
         "doctype": [
@@ -1080,7 +1337,14 @@
       "sha256": "15a6b4f0cb1498ca83940d9aa151241fe2ea6edd0b3c1c6441282803e4ec8d64",
       "tags": {
         "category": [
-          "基础理论"
+          "陆面过程核心"
+        ],
+        "module": [
+          "core_lsp"
+        ],
+        "process": [
+          "陆面过程",
+          "数值方法"
         ],
         "model": [],
         "doctype": [
@@ -1112,7 +1376,15 @@
       "sha256": "8f5e818ce117a8903f216b1549ce0d60d48bca403579492cd8386bb7f209f304",
       "tags": {
         "category": [
-          "基础理论"
+          "陆面过程核心"
+        ],
+        "module": [
+          "core_lsp"
+        ],
+        "process": [
+          "陆面过程",
+          "土壤水运动",
+          "地表-地下水耦合"
         ],
         "model": [
           "ParFlow"
@@ -1122,6 +1394,7 @@
           "paper"
         ],
         "topic": [
+          "陆面过程",
           "地表-地下水耦合",
           "地下水",
           "土壤水",
@@ -1149,6 +1422,12 @@
       "tags": {
         "category": [
           "代理模型与机器学习"
+        ],
+        "module": [
+          "core_lsp"
+        ],
+        "process": [
+          "陆面过程"
         ],
         "model": [],
         "doctype": [
@@ -1180,6 +1459,12 @@
         "category": [
           "代理模型与机器学习"
         ],
+        "module": [
+          "core_lsp"
+        ],
+        "process": [
+          "陆面过程"
+        ],
         "model": [],
         "doctype": [
           "paper"
@@ -1209,6 +1494,12 @@
       "tags": {
         "category": [
           "代理模型与机器学习"
+        ],
+        "module": [
+          "core_lsp"
+        ],
+        "process": [
+          "陆面过程"
         ],
         "model": [],
         "doctype": [
@@ -1241,6 +1532,12 @@
         "category": [
           "代理模型与机器学习"
         ],
+        "module": [
+          "core_lsp"
+        ],
+        "process": [
+          "陆面过程"
+        ],
         "model": [],
         "doctype": [
           "paper"
@@ -1272,6 +1569,12 @@
         "category": [
           "代理模型与机器学习"
         ],
+        "module": [
+          "core_lsp"
+        ],
+        "process": [
+          "陆面过程"
+        ],
         "model": [],
         "doctype": [
           "paper"
@@ -1302,6 +1605,12 @@
       "tags": {
         "category": [
           "代理模型与机器学习"
+        ],
+        "module": [
+          "core_lsp"
+        ],
+        "process": [
+          "陆面过程"
         ],
         "model": [],
         "doctype": [
@@ -1336,6 +1645,12 @@
         "category": [
           "代理模型与机器学习"
         ],
+        "module": [
+          "core_lsp"
+        ],
+        "process": [
+          "陆面过程"
+        ],
         "model": [],
         "doctype": [
           "paper"
@@ -1366,13 +1681,22 @@
         "category": [
           "代理模型与机器学习"
         ],
+        "module": [
+          "core_lsp"
+        ],
+        "process": [
+          "陆面过程",
+          "地表-地下水耦合"
+        ],
         "model": [
-          "ParFlow"
+          "ParFlow",
+          "CLM"
         ],
         "doctype": [
           "paper"
         ],
         "topic": [
+          "陆面过程",
           "地表-地下水耦合",
           "地下水",
           "代理模型"
@@ -1400,6 +1724,13 @@
         "category": [
           "代理模型与机器学习"
         ],
+        "module": [
+          "core_lsp"
+        ],
+        "process": [
+          "陆面过程",
+          "地表-地下水耦合"
+        ],
         "model": [
           "ParFlow"
         ],
@@ -1407,6 +1738,7 @@
           "paper"
         ],
         "topic": [
+          "陆面过程",
           "地表-地下水耦合",
           "地下水",
           "代理模型"
@@ -1434,6 +1766,13 @@
         "category": [
           "个人科研资料"
         ],
+        "module": [
+          "core_lsp"
+        ],
+        "process": [
+          "陆面过程",
+          "气象驱动"
+        ],
         "model": [
           "ParFlow",
           "PF-CLM",
@@ -1443,6 +1782,7 @@
           "dataset_doc"
         ],
         "topic": [
+          "陆面过程",
           "气象驱动"
         ],
         "variable": [],
@@ -1468,6 +1808,13 @@
         "category": [
           "个人科研资料"
         ],
+        "module": [
+          "core_lsp"
+        ],
+        "process": [
+          "陆面过程",
+          "气象驱动"
+        ],
         "model": [
           "ParFlow",
           "PF-CLM",
@@ -1477,6 +1824,7 @@
           "dataset_doc"
         ],
         "topic": [
+          "陆面过程",
           "气象驱动"
         ],
         "variable": [],
