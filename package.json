@@ -10,6 +10,7 @@
     "ui": "node src/server.ts",
     "dev:ui": "node --watch src/server.ts",
     "tagdb:build": "node src/knowledge/build_cli.ts",
+    "rag:import": "node src/rag/import_cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.ts"
   },

@@ -14,10 +14,10 @@ describe("Plugin runtime (DSH-style composition)", () => {
     const full = createRuntime("full", { cwd: os.tmpdir() });
     assert.deepEqual(core.bundles, ["base"]);
     assert.equal(core.tools.list().length, 6);
-    assert.deepEqual(research.bundles, ["base", "knowledge"]);
-    assert.equal(research.tools.list().length, 9);
-    assert.equal(full.plugins.length, 4);
-    assert.equal(full.tools.list().length, 14);
+    assert.deepEqual(research.bundles, ["base", "knowledge", "rag"]);
+    assert.equal(research.tools.list().length, 12);
+    assert.equal(full.plugins.length, 5);
+    assert.equal(full.tools.list().length, 17);
     assert.ok(Object.keys(PROFILES).includes("full"));
   });
 

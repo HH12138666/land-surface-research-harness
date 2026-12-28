@@ -38,6 +38,7 @@
 
 ### 3.4 Research Assistant 能力（阶段一）
 - 基于标签库的检索、摘要、对比与问答，回答附带官方来源；以工具形式接入（`search_library` / `get_source_detail` / `list_vocabulary`），不硬编码进对话逻辑。
+- **内容级 RAG**：用户提供 HydroClean v1 清洗语料（68,332 chunks / 110.5 MiB），经 `npm run rag:import` 校验导入，由 `rag` bundle 提供 `rag_search` / `rag_get_chunk` / `rag_status`；回答须引用 chunk 的 `source` / `page` / `line_start` / `url`。当前为词法检索（BM25 风格倒排），未做向量化，详见 `docs/RAG.md`。
 - Web UI 提供执行轨迹视图（轮次、工具、参数、耗时、状态、事件流），可定位每次回答的证据链。
 
 ### 3.5 Research Harness 能力（阶段二，ParFlow + PF-CLM 先行）

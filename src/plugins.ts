@@ -2,6 +2,7 @@ import path from "node:path";
 import { ToolRegistry } from "./tools.ts";
 import { createBuiltinTools } from "./tools/builtins.ts";
 import { registerKnowledgeTools } from "./tools/knowledge.ts";
+import { registerRagTools } from "./tools/rag.ts";
 import { createModelRegistry, registerModelTools } from "./models/adapter.ts";
 
 export type HookName = "turn:before" | "turn:after" | "tool:before" | "tool:after";
@@ -36,6 +37,7 @@ export interface PluginContext {
   profile: string;
   cwd: string;
   corpusRoot: string;
+  ragRoot: string;
   state: Map<string, unknown>;
 }
 
@@ -69,12 +71,12 @@ export const PROFILES: Record<string, Profile> = {
   },
   research: {
     name: "research",
-    bundles: ["base", "knowledge"],
-    description: "Land-surface tag DB + provenance search on top of core",
+    bundles: ["base", "knowledge", "rag"],
+    description: "Land-surface tag DB + HydroClean chunk-level RAG retrieval on top of core",
   },
   full: {
     name: "full",
-    bundles: ["base", "knowledge", "model-slot"],
+    bundles: ["base", "knowledge", "rag", "model-slot"],
     description: "Research profile plus ParFlow/PF-CLM compile & run adapters",
   },
 };
@@ -96,6 +98,14 @@ const builtinPlugins: HarnessPlugin[] = [
     description: "Land-surface corpus tag DB: search_library, get_source_detail, list_vocabulary",
     setup(ctx) {
       registerKnowledgeTools(ctx.tools, ctx.corpusRoot);
+    },
+  },
+  {
+    name: "rag-tools",
+    bundle: "rag",
+    description: "HydroClean v1 chunk corpus: rag_search, rag_get_chunk, rag_status",
+    setup(ctx) {
+      registerRagTools(ctx.tools, ctx.ragRoot);
     },
   },
   {
@@ -130,7 +140,7 @@ export function registerPlugin(plugin: HarnessPlugin): void {
 /** Assemble a runtime by profile -> bundle -> plugin, the DSH-style composable core. */
 export function createRuntime(
   profileName: string = process.env.RUNTIME_PROFILE ?? DEFAULT_PROFILE,
-  opts: { cwd?: string; corpusRoot?: string } = {},
+  opts: { cwd?: string; corpusRoot?: string; ragRoot?: string } = {},
 ): Runtime {
   const profile = PROFILES[profileName];
   if (!profile) {
@@ -138,6 +148,7 @@ export function createRuntime(
   }
   const cwd = path.resolve(opts.cwd ?? process.cwd());
   const corpusRoot = path.resolve(opts.corpusRoot ?? path.join(cwd, "corpus"));
+  const ragRoot = path.resolve(opts.ragRoot ?? path.join(cwd, "rag"));
   const tools = new ToolRegistry();
   const hooks = new HookBus();
   const context: PluginContext = {
@@ -146,6 +157,7 @@ export function createRuntime(
     profile: profile.name,
     cwd,
     corpusRoot,
+    ragRoot,
     state: new Map<string, unknown>(),
   };
   const plugins = [...builtinPlugins, ...extraPlugins].filter((p) => profile.bundles.includes(p.bundle));

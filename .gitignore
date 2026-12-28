@@ -19,3 +19,7 @@ corpus/05_Personal_Research/*
 
 # 模型源码解包、编译与作业产物（体积大且可复现）
 /models/
+
+# RAG 分块语料本体积大且含版权受限手册；仅入库导入溯源、说明与代码
+/rag/HydroClean/
+/rag/.staging-*/

@@ -76,10 +76,10 @@ describe("Web UI server", () => {
     assert.equal(data.config.model, "fake-model");
     assert.equal(data.config.hasApiKey, true);
     assert.equal("apiKey" in data.config, false);
-    assert.equal(data.tools.length, 9);
+    assert.equal(data.tools.length, 12);
     assert.equal(data.profile.name, "research");
-    assert.deepEqual(data.bundles, ["base", "knowledge"]);
-    assert.equal(data.plugins.length, 2);
+    assert.deepEqual(data.bundles, ["base", "knowledge", "rag"]);
+    assert.equal(data.plugins.length, 3);
     assert.ok(data.hooks.includes("tool:before"));
   });
 

@@ -1,0 +1,27 @@
+{
+  "imported_at": "2026-12-28T11:07:26.251Z",
+  "archive": "HydroClean_v1.zip",
+  "archive_bytes": 20659222,
+  "sha256": "47b868f8ab25e13da1f712444b5feee42e5edcf1a20e3803c8782c3586eeaf24",
+  "extracted_files": 13,
+  "extracted_bytes": 115903965,
+  "counts": {
+    "documents": 8114,
+    "auxiliary": 4923,
+    "code": 37258,
+    "examples": 17042,
+    "bibliography": 995,
+    "review": 16,
+    "review_text": 12,
+    "duplicates": 2727,
+    "manifest": 54
+  },
+  "verified": {
+    "documents": 8114,
+    "code": 37258,
+    "examples": 17042,
+    "bibliography": 995,
+    "auxiliary": 4923
+  },
+  "layout": "rag/HydroClean/{documents,code,examples,bibliography,auxiliary}.jsonl + counts.json"
+}
