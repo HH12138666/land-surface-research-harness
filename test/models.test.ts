@@ -239,6 +239,23 @@ describe("ParFlow ModelAdapter", () => {
     }
   });
 
+  it("rejects a Windows-shaped Docker workspace root from MSYS2 path conversion", async () => {
+    process.env.PARFLOW_DOCKER_WORKSPACE = "D:/portable-git/workspace";
+    process.env.PARFLOW_BUILD_COMMAND = "docker run --rm img {source}";
+    delete process.env.PARFLOW_RUN_COMMAND;
+    try {
+      const adapter = new ParFlowAdapter({ cwd: root, corpusRoot });
+      const report = await adapter.preflight();
+      assert.equal(report.ready, false);
+      assert.ok(report.blockers.some((b) => b.includes("PARFLOW_DOCKER_WORKSPACE")));
+      assert.ok(report.guidance.some((g) => g.includes("MSYS2_ENV_CONV_EXCL")));
+      await assert.rejects(() => adapter.compile(), /POSIX path/);
+    } finally {
+      delete process.env.PARFLOW_DOCKER_WORKSPACE;
+      delete process.env.PARFLOW_BUILD_COMMAND;
+    }
+  });
+
   it("exposes model tools only in the full profile", () => {
     const research = createRuntime("research", { cwd: root, corpusRoot });
     const full = createRuntime("full", { cwd: root, corpusRoot });

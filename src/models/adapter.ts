@@ -175,16 +175,42 @@ function q(value: string): string {
  * PARFLOW_BUILD_COMMAND / PARFLOW_RUN_COMMAND becomes a container path, while
  * {workspace} stays the host path used for `-v {workspace}:/workspace`.
  */
+/**
+ * The container workspace root must stay a POSIX path. Git Bash/MSYS2 rewrites
+ * env values starting with "/" into Windows paths (e.g. /workspace becomes
+ * D:/.../PortableGit/workspace), which silently produces unusable commands.
+ */
+export function dockerWorkspaceRoot(): string | undefined {
+  const root = process.env.PARFLOW_DOCKER_WORKSPACE;
+  if (!root) return undefined;
+  if (!root.startsWith("/")) {
+    throw new Error(
+      `PARFLOW_DOCKER_WORKSPACE must be a POSIX path inside the container (e.g. /workspace), got "${root}". ` +
+      "Git Bash/MSYS2 converts env values starting with '/': start the service from PowerShell/cmd, " +
+      "or set MSYS2_ENV_CONV_EXCL=PARFLOW_DOCKER_WORKSPACE.",
+    );
+  }
+  return root.replace(/\/+$/, "");
+}
+
 function mappedPath(cwd: string, absolute: string): string {
   const normalized = absolute.replace(/\\/g, "/");
-  const root = process.env.PARFLOW_DOCKER_WORKSPACE;
+  const root = dockerWorkspaceRoot();
   if (!root || !absolute) return normalized;
   const relative = path.relative(cwd, absolute).split(path.sep).join("/");
-  return `${root.replace(/\/+$/, "")}/${relative}`.replace(/\/{2,}/g, "/");
+  return `${root}/${relative}`.replace(/\/{2,}/g, "/");
 }
 
 function qPath(cwd: string, absolute: string): string {
   return q(mappedPath(cwd, absolute));
+}
+
+/** Wall-clock budget for a real (containerized) build; default 30 minutes. */
+function compileTimeoutMs(): number {
+  const raw = Number(process.env.PARFLOW_BUILD_TIMEOUT_MS);
+  return Number.isFinite(raw) && raw > 0
+    ? Math.min(3_600_000, Math.max(60_000, Math.floor(raw)))
+    : 1_800_000;
 }
 
 function dockerMode(): boolean {
@@ -275,6 +301,14 @@ export class ParFlowAdapter implements ModelAdapter {
     ];
     const blockers = checks.filter((c) => c.required && !c.found).map((c) => `missing required tool: ${c.name}`);
     const guidance: string[] = [];
+    const workspaceRoot = process.env.PARFLOW_DOCKER_WORKSPACE;
+    if (workspaceRoot && !workspaceRoot.startsWith("/")) {
+      blockers.push("invalid PARFLOW_DOCKER_WORKSPACE: expected a container POSIX path such as /workspace");
+      guidance.push(
+        `PARFLOW_DOCKER_WORKSPACE="${workspaceRoot}" 不是容器内路径。Git Bash/MSYS2 会把以 / 开头的环境变量值转成 Windows 路径；` +
+        "请用 PowerShell/cmd 启动服务，或设置 MSYS2_ENV_CONV_EXCL=PARFLOW_DOCKER_WORKSPACE。",
+      );
+    }
     if (containerBuild && !docker) {
       guidance.push("已配置 Docker 命令模板但宿主找不到 docker：请安装并启动 Docker Desktop（WSL2 后端），或改用远程 Docker 主机。");
     }
@@ -365,7 +399,7 @@ export class ParFlowAdapter implements ModelAdapter {
 
     const result = await runShell(command, {
       cwd: this.cwd,
-      timeoutMs: 600_000,
+      timeoutMs: compileTimeoutMs(),
       env: {
         PF_SOURCE_DIR: mappedPath(this.cwd, sourceDir),
         PF_BUILD_DIR: mappedPath(this.cwd, buildDir),
@@ -553,7 +587,7 @@ export function registerModelTools(
   tools.register({
     name: "model_compile",
     description: "Compile ParFlow from prepared source, archiving the command, log and executable path. Use only when prerequisites pass model_preflight.",
-    timeoutMs: 610_000,
+    timeoutMs: compileTimeoutMs() + 10_000,
     parameters: {
       type: "object",
       properties: {

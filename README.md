@@ -19,7 +19,8 @@
 - ✅ 41 份官方资料的陆面过程标签库（7+2 维受控词表、溯源元数据、更新脚本与 3 个检索工具）
 - ✅ 阶段二底座：`ModelAdapter` 统一接口 + ParFlow 适配器（预检、源码准备、编译、运行、作业归档 5 个工具）
 - ✅ Docker 工具链镜像与命令模板通道（宿主→容器路径映射、`.py`/`.tcl` 驱动脚本运行入口）
-- 🔜 真实 ParFlow + PF-CLM 编译与示例算例（待本机安装 Docker Desktop）、地下水 `ModelAdapter`、PostgreSQL 持久化与认证
+- ✅ 实测跑通：容器内编译 ParFlow 3.15.0（`-DPARFLOW_HAVE_CLM=ON`）并运行 `example_single.py`（PASSED），构建/作业记录与输出已归档
+- 🔜 PF-CLM 耦合算例、地下水 `ModelAdapter`、PostgreSQL 持久化与认证
 
 ## 快速开始
 

@@ -41,7 +41,7 @@
 - Web UI 提供执行轨迹视图（轮次、工具、参数、耗时、状态、事件流），可定位每次回答的证据链。
 
 ### 3.5 Research Harness 能力（阶段二，ParFlow + PF-CLM 先行）
-> 进展：`ModelAdapter` 接口与 ParFlow 适配器 v0.1 已实现（预检/源码准备/编译/运行/归档 5 个工具，详见 `docs/MODEL_ADAPTER.md`）；Docker 工具链镜像与命令模板通道已备好（见 `docs/DOCKER.md`），真实编译运行待本机安装 Docker Desktop 后触发。
+> 进展：`ModelAdapter` 接口与 ParFlow 适配器 v0.1 已实现（预检/源码准备/编译/运行/归档 5 个工具，详见 `docs/MODEL_ADAPTER.md`）；Docker 通道（见 `docs/DOCKER.md`）已实测跑通真实编译 + 基础示例算例，编译含 `-DPARFLOW_HAVE_CLM=ON`。PF-CLM 耦合算例与并行 MPI 作业仍待扩展。
 - **编译管理**：从源码构建 ParFlow（含 MPI 等依赖），固定版本、记录构建日志，提供可复现环境（Docker / Singularity 或指定编译机）。
 - **运行管理**：PF-CLM 输入配置文件与驱动变量映射、情景参数、作业提交、状态跟踪、超时与资源上限、日志与输出归档。
 - **地下水扩展**：`ModelAdapter` 统一接口，后续接入 MODFLOW 6 / PFLOTRAN 等，与标签库联动打标回溯。

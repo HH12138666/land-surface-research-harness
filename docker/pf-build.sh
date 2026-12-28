@@ -12,6 +12,10 @@ jobs="${4:-2}"
 mkdir -p "$build_dir"
 arch=$(dpkg-architecture -qDEB_HOST_MULTIARCH)
 
+# `cmake --install` pip-installs the ParFlow Python package into py-env.
+# Use the reachable mirror (also set as PIP_INDEX_URL in the image).
+export PIP_INDEX_URL="${PIP_INDEX_URL:-https://mirrors.aliyun.com/pypi/simple/}"
+
 cmake -S "$source_dir" -B "$build_dir" \
   -DCMAKE_BUILD_TYPE=Release \
   -DPARFLOW_HAVE_CLM=ON \

@@ -37,6 +37,14 @@ npm run ui
 
 PowerShell 等价写法：`$env:PARFLOW_BUILD_COMMAND = 'docker run ...'`（单引号包裹整串，花括号原样保留）。
 
+**Git Bash / MSYS2 注意**：它会自动把以 `/` 开头的环境变量值转成 Windows 路径，`export PARFLOW_DOCKER_WORKSPACE=/workspace` 实际传给服务的是 `D:/.../PortableGit/workspace`，容器内路径会全部失效。用 Git Bash 启动时必须加：
+
+```bash
+export MSYS2_ENV_CONV_EXCL=PARFLOW_DOCKER_WORKSPACE
+```
+
+或直接用上面的 `cmd` / PowerShell 写法。适配器会校验该值必须是容器内 POSIX 路径，配置错误时 `model_preflight` 直接给出 blocker，不会静默执行错路径。
+
 | 占位符 | 含义 | Docker 模式下 |
 |---|---|---|
 | `{workspace}` | 宿主工作区根（不加引号，模板自行加引号） | `C:/.../agent-harness` |
@@ -60,10 +68,25 @@ PowerShell 等价写法：`$env:PARFLOW_BUILD_COMMAND = 'docker run ...'`（单�
 
 也可在 CLI 直接触发：`node src/cli.ts --profile full -p "依次调用 model_preflight、model_prepare、model_compile、model_run（input 为 models/parflow/src/parflow-master/examples/example_single.py）、model_status"`。
 
-## 5. 已知限制与排错
+## 5. 实测结果（本机 Windows + Docker Desktop 4.103.0）
 
+| 步骤 | 结果 |
+|---|---|
+| 镜像构建 | `lsp-harness/parflow-toolchain:3.15`，1.25 GB，约 7 分钟（依赖层缓存后重建只需秒级） |
+| `model_preflight` | `ready: true`，docker 为必需检查且通过，源码已准备 |
+| `model_compile` | `status: ok`，约 25 分 51 秒（含 `cmake --install` 的 pip 阶段），可执行文件 `models/parflow/builds/<id>/install/bin/parflow` |
+| `model_run` | `status: ok`，6.8 秒，`example_single.py` 输出 `ParFlow ran successfully / example_single : PASSED`，生成 `examples/test_output/` 下 28 个文件 |
+| `model_status` | 可读到成功 build/job 记录与 `PARFLOW_DOCKER_WORKSPACE=/workspace` |
+
+> 编译耗时主要在 `cmake --install` 的 Python 依赖安装（走 pypi 镜像）；ParFlow 本体编译约 9 分钟。`models/` 被 `.gitignore` 忽略，产物只保留本机。
+
+## 6. 已知限制与排错
+
+- **PATH 必须包含 Docker bin**：Docker Desktop 装在用户目录时，CLI 在 `C:\Users\<user>\AppData\Local\Programs\DockerDesktop\resources\bin`。启动 UI 服务与执行 `docker build` 的 shell 都要把该目录加入 PATH，否则会出现两种症状：构建报 `docker-credential-desktop: executable file not found in %PATH%`，以及 `model_preflight` 找不到 docker（适配器用 `docker --version` 探测）。安装后已打开的终端/服务需重启才会刷新 PATH。
+- **apt 偶发 502 / 网络慢**：官方 `archive.ubuntu.com` 偶尔单个 `.deb` 返回 502，导致整层失败。Dockerfile 已带 `-o Acquire::Retries=5`。**不要改成国内镜像源**：构建容器不继承宿主的 `HTTP_PROXY`（127.0.0.1 在容器内指向容器自身），实测国内源从容器内只有约 41 kB/s 并连接失败，比官方源慢得多。宿主的 VPN / 本地代理会明显影响镜像构建期的出网质量（实测关闭后 apt 从约 493 kB/s 升到约 1717 kB/s，registry 的 EOF 也消失）；镜像一旦构建完成，编译和算例都只用本地归档源码与镜像内依赖，**不再需要外网**。
 - **挂载失败**：Windows 下 `-v` 需要 Docker Desktop 共享该盘；若 `C:/...` 形式不被接受，把模板里的 `{workspace}` 换成宿主绝对路径（如 `C:\Users\...\agent-harness`），`PARFLOW_DOCKER_WORKSPACE` 仍为 `/workspace`。
-- **首次编译耗时**：Hypre/NetCDF 等依赖在镜像构建期编译；ParFlow 本体在 `model_compile` 时编译，默认超时 10 分钟，可通过 `PARFLOW_BUILD_COMMAND` 指向更快的机器或预先构建好的镜像。
+- **首次编译耗时**：Hypre/NetCDF 等依赖在镜像构建期编译；ParFlow 本体在 `model_compile` 时编译（本机实测约 9–10 分钟）。超时由 `PARFLOW_BUILD_TIMEOUT_MS` 控制，默认 30 分钟（原 10 分钟会在 `cmake --install` 的 pip 阶段被截断）。
+- **pip 源**：`cmake --install` 会创建 `py-env` 并用 pip 安装 ParFlow Python 包（numpy 等）。容器默认网络直连 `pypi.org` 超时，`pf-build.sh` 已把 `PIP_INDEX_URL` 指向阿里云 pypi 镜像（容器内实测约 0.12s 可达）；如需换源可改脚本或预设同名环境变量。
 - **MPI 以 root 运行**：镜像已设 `PARFLOW_MPIEXEC_EXTRA_FLAGS` 与 `HWLOC_HIDE_ERRORS`，与官方 Dockerfile 一致。
 - **并行算例**：当前 `pf-run.sh` 单进程启动 ParFlow；多进程 MPI 场景（`mpiexec -n`）可在后续版本扩展模板，不影响适配器接口。
 - **产物不入库**：`models/` 被 `.gitignore` 忽略，构建与作业产物只保留在本机，不推送 GitHub。

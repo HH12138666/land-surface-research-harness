@@ -65,7 +65,8 @@ cmake -S {source} -B {build} -DCMAKE_INSTALL_PREFIX={install} && cmake --build {
 | `PARFLOW_RUN_COMMAND` | 自定义运行命令 | `{executable}` `{prefix}` `{input}` `{workdir}` `{jobdir}`；另有 `PF_EXE` `PF_PREFIX` `PF_INPUT` `PF_WORKDIR` `PF_JOBDIR` |
 | `PARFLOW_EXECUTABLE` | 直接指定已编译的 `parflow` 可执行文件 | — |
 | `PARFLOW_CMAKE` | 指定 cmake 路径 | — |
-| `PARFLOW_DOCKER_WORKSPACE` | 设为 `/workspace` 时启用宿主→容器路径映射，所有路径占位符与 `PF_*` 环境变量改为容器内路径 | 另增 `{workspace}`（宿主根）、`{script}`、`{install}` 占位符 |
+| `PARFLOW_DOCKER_WORKSPACE` | 设为 `/workspace` 时启用宿主→容器路径映射，所有路径占位符与 `PF_*` 环境变量改为容器内路径；**必须是容器内 POSIX 路径** | 另增 `{workspace}`（宿主根）、`{script}`、`{install}` 占位符 |
+| `PARFLOW_BUILD_TIMEOUT_MS` | 真实编译的墙钟超时，默认 1,800,000（30 分钟），范围 60s–1h | — |
 | `RUNTIME_PROFILE=full` | 启用 `model-slot` bundle 与上述 5 个工具 | — |
 
 编译模板占位符：`{source}` `{build}` `{install}` `{jobs}` `{workspace}`；运行模板另增 `{executable}` `{script}` `{input}` `{workdir}` `{jobdir}` `{prefix}`。`{workspace}` 是**不加引号**的宿主路径，模板里写成 `-v "{workspace}:/workspace"`；其余路径占位符自动加引号。
@@ -94,7 +95,7 @@ export PARFLOW_RUN_COMMAND='{executable} {prefix}'
 
 - `model_preflight` 在本机返回 `ready: false` 并给出 Docker / 远程编译机建议，**故意不探测 `wsl.exe`**；
 - `model_prepare` 与工具注册、记录归档、路径安全等逻辑可在本机完整验证；
-- 真正的 ParFlow 编译与 PF-CLM 示例算例运行，需要在 Linux 环境、Docker 镜像或已有编译机上执行——配置好上表环境变量后无需改代码；推荐按 `docs/DOCKER.md` 装好 Docker Desktop 后触发。
+- 真正的 ParFlow 编译与示例算例运行已在 Docker 容器内跑通（ParFlow 3.15.0、`-DPARFLOW_HAVE_CLM=ON`，`example_single.py` 结果 PASSED，28 个输出文件），配置好上表环境变量后无需改代码；完整步骤与实测数据见 `docs/DOCKER.md`。PF-CLM 耦合算例与多进程 MPI 场景仍待扩展。
 
 同时，`run_command` 属于高权限工具，上线前需加入工具审批与危险命令拦截（见 `docs/REQUIREMENTS.md` 第 4 节）。
 
@@ -102,5 +103,5 @@ export PARFLOW_RUN_COMMAND='{executable} {prefix}'
 
 ```bash
 npm run typecheck
-npm test            # 50/50 通过，含 zip 解压、路径安全、预检、编译/运行模板、Docker 路径映射与产物归档
+npm test            # 51/51 通过，含 zip 解压、路径安全、预检、编译/运行模板、Docker 路径映射与产物归档
 ```

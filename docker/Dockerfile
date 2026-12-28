@@ -15,8 +15,11 @@ LABEL org.opencontainers.image.description="CMake/MPI/Fortran/Hypre/Silo/NetCDF/
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends \
+# Retry transient 502s from archive.ubuntu.com (a single failed .deb used to
+# abort the whole layer). Do not switch to a CN mirror here: the build container
+# has no access to the host's HTTP proxy, so those mirrors are far slower.
+RUN apt-get -o Acquire::Retries=5 update && \
+    apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
         build-essential \
         cmake \
         gfortran \
