@@ -9,7 +9,7 @@
 - **扩展点走事件钩子**：`tool:before / tool:after / turn:before / turn:after`，核心循环保持稳定
 - **业务能力不侵入核心**：标签库、资料更新通道、数值模型编译运行均作为插件/工具接入
 
-详细范围与验收口径见 [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md)，标签体系见 [`docs/TAGDB.md`](docs/TAGDB.md)，数值模型适配器见 [`docs/MODEL_ADAPTER.md`](docs/MODEL_ADAPTER.md)。
+详细范围与验收口径见 [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md)，标签体系见 [`docs/TAGDB.md`](docs/TAGDB.md)，数值模型适配器见 [`docs/MODEL_ADAPTER.md`](docs/MODEL_ADAPTER.md)，用 Docker 编译运行 ParFlow 的完整步骤见 [`docs/DOCKER.md`](docs/DOCKER.md)。
 
 ## 当前进度
 
@@ -18,7 +18,8 @@
 - ✅ 插件化 profile 与 append-only session log
 - ✅ 41 份官方资料的陆面过程标签库（7+2 维受控词表、溯源元数据、更新脚本与 3 个检索工具）
 - ✅ 阶段二底座：`ModelAdapter` 统一接口 + ParFlow 适配器（预检、源码准备、编译、运行、作业归档 5 个工具）
-- 🔜 真实 ParFlow + PF-CLM 编译与示例算例（需 Linux/Docker/编译机）、地下水 `ModelAdapter`、PostgreSQL 持久化与认证
+- ✅ Docker 工具链镜像与命令模板通道（宿主→容器路径映射、`.py`/`.tcl` 驱动脚本运行入口）
+- 🔜 真实 ParFlow + PF-CLM 编译与示例算例（待本机安装 Docker Desktop）、地下水 `ModelAdapter`、PostgreSQL 持久化与认证
 
 ## 快速开始
 
@@ -71,7 +72,8 @@ npm run tagdb:build                       # 按陆面过程受控词表重建 co
 | `src/cli.ts` / `src/server.ts` | 两种入口，共用同一套插件运行时与 Agent |
 | `public/index.html` | 零依赖单页 UI（会话、流式消息、工具卡片、设置、执行轨迹） |
 | `corpus/` | 官方资料、清单、标签库与更新脚本 |
-| `docs/` | 需求确认文档与标签库设计 |
+| `docker/` | ParFlow 工具链镜像与 `pf-build.sh` / `pf-run.sh` 容器内入口 |
+| `docs/` | 需求确认文档、标签库设计、模型适配器与 Docker 方案 |
 | `test/` | `node:test` 单元测试 |
 
 ## Profile

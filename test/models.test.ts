@@ -79,7 +79,7 @@ before(async () => {
     "utf8",
   );
   ctx = { cwd: root };
-  for (const k of ["PARFLOW_BUILD_COMMAND", "PARFLOW_RUN_COMMAND", "PARFLOW_EXECUTABLE"]) {
+  for (const k of ["PARFLOW_BUILD_COMMAND", "PARFLOW_RUN_COMMAND", "PARFLOW_EXECUTABLE", "PARFLOW_DOCKER_WORKSPACE", "CAPTURE_FILE"]) {
     savedEnv[k] = process.env[k];
   }
 });
@@ -181,6 +181,62 @@ describe("ParFlow ModelAdapter", () => {
     assert.equal(status.source_prepared, true);
     assert.equal(status.builds.length, 1);
     assert.equal(status.jobs.length, 1);
+  });
+
+  it("maps host paths into the Docker workspace for build and run templates", async () => {
+    const captureBuild = path.join(root, "capture-build.cjs").replace(/\\/g, "/");
+    const captureRun = path.join(root, "capture-run.cjs").replace(/\\/g, "/");
+    const buildFile = path.join(root, "captured-build.json");
+    const runFile = path.join(root, "captured-run.json");
+    await fs.writeFile(captureBuild,
+      "require('fs').writeFileSync(process.env.CAPTURE_FILE, JSON.stringify(process.argv.slice(2)));\n");
+    await fs.writeFile(captureRun,
+      `const fs=require('fs');fs.writeFileSync(process.env.CAPTURE_FILE,JSON.stringify({args:process.argv.slice(2),env:{PF_EXE:process.env.PF_EXE,PF_INPUT:process.env.PF_INPUT,PF_WORKDIR:process.env.PF_WORKDIR,PF_INSTALL_DIR:process.env.PF_INSTALL_DIR}}));\n`);
+    await fs.mkdir(path.join(root, "cases"), { recursive: true });
+    await fs.writeFile(path.join(root, "cases", "toy.py"), "# driver script\n");
+
+    process.env.PARFLOW_DOCKER_WORKSPACE = "/workspace";
+    process.env.CAPTURE_FILE = buildFile;
+    process.env.PARFLOW_BUILD_COMMAND = `node "${captureBuild}" docker {workspace} {source} {build} {install} {jobs}`;
+    process.env.PARFLOW_RUN_COMMAND = `node "${captureRun}" {executable} {script} {workdir} {install}`;
+    delete process.env.PARFLOW_EXECUTABLE;
+    try {
+      const { registry, tools } = makeTools();
+      const report = await registry.get("parflow")!.preflight();
+      assert.ok(report.checks.some((c) => c.name === "docker" && c.required));
+      assert.ok(report.guidance.some((g) => g.includes("Docker")));
+
+      const call = (name: string, args: Record<string, unknown>) =>
+        tools.execute({ id: "c1", type: "function", function: { name, arguments: JSON.stringify(args) } }, ctx);
+
+      const built = JSON.parse((await call("model_compile", { jobs: 2 })).content);
+      assert.equal(built.status, "ok");
+      const argv = JSON.parse(await fs.readFile(buildFile, "utf8")) as string[];
+      assert.equal(argv[0], "docker");
+      assert.equal(argv[1], root.replace(/\\/g, "/")); // {workspace} stays a host path
+      assert.equal(argv[2], "/workspace/models/parflow/src/parflow-master");
+      assert.equal(argv[3], `/workspace/models/parflow/builds/${built.id}`);
+      assert.equal(argv[4], `${argv[3]}/install`);
+      assert.equal(argv[5], "2");
+
+      process.env.CAPTURE_FILE = runFile;
+      const ran = JSON.parse((await call("model_run", { input: "cases/toy.py" })).content);
+      assert.equal(ran.status, "ok");
+      const captured = JSON.parse(await fs.readFile(runFile, "utf8")) as {
+        args: string[]; env: Record<string, string>;
+      };
+      assert.equal(captured.args[1], "/workspace/cases/toy.py");
+      assert.equal(captured.args[2], "/workspace/cases");
+      assert.match(String(captured.args[3]), /^\/workspace\/models\/parflow\/builds\/.+\/install$/);
+      assert.equal(captured.env.PF_WORKDIR, "/workspace/cases");
+      assert.equal(captured.env.PF_INPUT, "/workspace/cases/toy.py");
+
+      const status = JSON.parse((await call("model_status", {})).content);
+      assert.equal(status.env_overrides.PARFLOW_DOCKER_WORKSPACE, "/workspace");
+    } finally {
+      delete process.env.PARFLOW_DOCKER_WORKSPACE;
+      delete process.env.CAPTURE_FILE;
+    }
   });
 
   it("exposes model tools only in the full profile", () => {

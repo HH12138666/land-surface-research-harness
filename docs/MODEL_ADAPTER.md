@@ -24,10 +24,10 @@ export interface ModelAdapter {
 
 | 工具 | 作用 | 关键输出 |
 |---|---|---|
-| `model_preflight` | 检查 cmake / C 编译器 / MPI / make / docker 与源码就绪情况 | `ready`、`checks`、`blockers`、`guidance` |
+| `model_preflight` | 检查 cmake / C 编译器 / MPI / make / docker 与源码就绪情况；Docker 模式下 docker 为必需项 | `ready`、`checks`、`blockers`、`guidance` |
 | `model_prepare` | 用零依赖 zip 读取器解压 `corpus/01_ParFlow_PF-CLM/ParFlow_GitHub_master.zip`，校验 `CMakeLists.txt`、`pfsimulator`、`examples` | `source_dir`、文件数、`reused` |
 | `model_compile` | 按模板编译并归档命令、日志与可执行文件 | `build_id`、`status`、`executable`、`log_file` |
-| `model_run` | 以 `.pf` 输入前缀运行 ParFlow，记录新增输出文件 | `job_id`、`status`、`outputs`、`stdout_file`、`stderr_file` |
+| `model_run` | 以 `.py`/`.tcl` 驱动脚本（或旧式 `.pf` 前缀）运行 ParFlow，记录新增输出文件 | `job_id`、`status`、`outputs`、`stdout_file`、`stderr_file` |
 | `model_status` | 查看源码、最近 10 次构建与作业记录 | `builds`、`jobs`、`env_overrides` |
 
 所有路径经 `resolveSafePath` 限制在工作区根目录内；zip 解压防路径穿越与解压炸弹；编译/运行有超时（默认 10 分钟，上限 1 小时）并响应 `AbortSignal`。
@@ -65,7 +65,10 @@ cmake -S {source} -B {build} -DCMAKE_INSTALL_PREFIX={install} && cmake --build {
 | `PARFLOW_RUN_COMMAND` | 自定义运行命令 | `{executable}` `{prefix}` `{input}` `{workdir}` `{jobdir}`；另有 `PF_EXE` `PF_PREFIX` `PF_INPUT` `PF_WORKDIR` `PF_JOBDIR` |
 | `PARFLOW_EXECUTABLE` | 直接指定已编译的 `parflow` 可执行文件 | — |
 | `PARFLOW_CMAKE` | 指定 cmake 路径 | — |
+| `PARFLOW_DOCKER_WORKSPACE` | 设为 `/workspace` 时启用宿主→容器路径映射，所有路径占位符与 `PF_*` 环境变量改为容器内路径 | 另增 `{workspace}`（宿主根）、`{script}`、`{install}` 占位符 |
 | `RUNTIME_PROFILE=full` | 启用 `model-slot` bundle 与上述 5 个工具 | — |
+
+编译模板占位符：`{source}` `{build}` `{install}` `{jobs}` `{workspace}`；运行模板另增 `{executable}` `{script}` `{input}` `{workdir}` `{jobdir}` `{prefix}`。`{workspace}` 是**不加引号**的宿主路径，模板里写成 `-v "{workspace}:/workspace"`；其余路径占位符自动加引号。
 
 示例（在具备编译工具链的 Linux / Docker 环境中）：
 
@@ -79,19 +82,25 @@ export PARFLOW_BUILD_COMMAND='cmake -S {source} -B {build} -DCMAKE_INSTALL_PREFI
 export PARFLOW_RUN_COMMAND='{executable} {prefix}'
 ```
 
-## 5. 当前宿主机限制（Windows）
+## 5. Docker 通道（推荐）
+
+`docker/Dockerfile` 提供与官方 ParFlow v3.15.0 Dockerfile 同版本依赖的 Linux 工具链镜像；`pf-build.sh` 在容器内用 CMake 编译**挂载的归档源码**（`-DPARFLOW_HAVE_CLM=ON`、MPI、Hypre/Silo/NetCDF/Python），`pf-run.sh` 按扩展名用 `pfpython` / `tclsh` 运行算例。设置 `PARFLOW_DOCKER_WORKSPACE=/workspace` 后，编译与运行命令模板直接写 `docker run`，宿主与容器路径自动对齐，`model_preflight` 会把 docker 列为必需检查项。
+
+完整安装、镜像构建、环境变量模板、五步工具调用与排错见 [`docs/DOCKER.md`](DOCKER.md)。
+
+## 6. 当前宿主机限制（Windows）
 
 本机实测：`cmake` / `gcc` / `mpicc` / `make` / `docker` 均未安装；`wsl.exe` 存在但**被沙箱安全策略列入程序黑名单**，连 `wsl --version` 都会触发拦截并终止宿主进程。因此：
 
 - `model_preflight` 在本机返回 `ready: false` 并给出 Docker / 远程编译机建议，**故意不探测 `wsl.exe`**；
 - `model_prepare` 与工具注册、记录归档、路径安全等逻辑可在本机完整验证；
-- 真正的 ParFlow 编译与 PF-CLM 示例算例运行，需要在 Linux 环境、Docker 镜像或已有编译机上执行——配置好上表环境变量后无需改代码。
+- 真正的 ParFlow 编译与 PF-CLM 示例算例运行，需要在 Linux 环境、Docker 镜像或已有编译机上执行——配置好上表环境变量后无需改代码；推荐按 `docs/DOCKER.md` 装好 Docker Desktop 后触发。
 
 同时，`run_command` 属于高权限工具，上线前需加入工具审批与危险命令拦截（见 `docs/REQUIREMENTS.md` 第 4 节）。
 
-## 6. 验证
+## 7. 验证
 
 ```bash
 npm run typecheck
-npm test            # 49/49 通过，含 zip 解压、路径安全、预检、编译/运行模板与产物归档
+npm test            # 50/50 通过，含 zip 解压、路径安全、预检、编译/运行模板、Docker 路径映射与产物归档
 ```

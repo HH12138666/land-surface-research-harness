@@ -1,0 +1,3 @@
+# Container entrypoints must stay LF even when core.autocrlf=true on Windows.
+docker/*.sh text eol=lf
+docker/Dockerfile text eol=lf

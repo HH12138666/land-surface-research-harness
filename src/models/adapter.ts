@@ -169,6 +169,31 @@ function q(value: string): string {
   return process.platform === "win32" ? `"${value.replace(/\\/g, "/")}"` : `'${value.replace(/'/g, "'\\''")}'`;
 }
 
+/**
+ * Optional host -> container path mapping for a Docker-based toolchain.
+ * When PARFLOW_DOCKER_WORKSPACE=/workspace is set, every path placeholder in
+ * PARFLOW_BUILD_COMMAND / PARFLOW_RUN_COMMAND becomes a container path, while
+ * {workspace} stays the host path used for `-v {workspace}:/workspace`.
+ */
+function mappedPath(cwd: string, absolute: string): string {
+  const normalized = absolute.replace(/\\/g, "/");
+  const root = process.env.PARFLOW_DOCKER_WORKSPACE;
+  if (!root || !absolute) return normalized;
+  const relative = path.relative(cwd, absolute).split(path.sep).join("/");
+  return `${root.replace(/\/+$/, "")}/${relative}`.replace(/\/{2,}/g, "/");
+}
+
+function qPath(cwd: string, absolute: string): string {
+  return q(mappedPath(cwd, absolute));
+}
+
+function dockerMode(): boolean {
+  const templates = [process.env.PARFLOW_BUILD_COMMAND, process.env.PARFLOW_RUN_COMMAND]
+    .filter((v): v is string => Boolean(v))
+    .join(" ");
+  return Boolean(process.env.PARFLOW_DOCKER_WORKSPACE) || /\bdocker\b/i.test(templates);
+}
+
 async function findExecutable(dir: string, names: string[], maxDepth = 4): Promise<string | undefined> {
   const walk = async (current: string, depth: number): Promise<string | undefined> => {
     if (depth > maxDepth) return undefined;
@@ -239,16 +264,23 @@ export class ParFlowAdapter implements ModelAdapter {
     ]);
     const customBuild = Boolean(process.env.PARFLOW_BUILD_COMMAND);
     const customRun = Boolean(process.env.PARFLOW_RUN_COMMAND || process.env.PARFLOW_EXECUTABLE);
+    const containerBuild = dockerMode();
     const checks: PreflightCheck[] = [
       { name: "cmake", found: Boolean(cmake), version: cmake?.version, required: !customBuild },
       { name: "C compiler", found: Boolean(cc), version: cc?.version, required: !customBuild },
       { name: "MPI", found: Boolean(mpi), version: mpi?.version, required: !customBuild },
       { name: "make/ninja", found: Boolean(buildTool), version: buildTool?.version, required: false },
       { name: "python", found: Boolean(python), version: python?.version, required: false },
-      { name: "docker", found: Boolean(docker), version: docker?.version, required: false },
+      { name: "docker", found: Boolean(docker), version: docker?.version, required: containerBuild },
     ];
     const blockers = checks.filter((c) => c.required && !c.found).map((c) => `missing required tool: ${c.name}`);
     const guidance: string[] = [];
+    if (containerBuild && !docker) {
+      guidance.push("已配置 Docker 命令模板但宿主找不到 docker：请安装并启动 Docker Desktop（WSL2 后端），或改用远程 Docker 主机。");
+    }
+    if (containerBuild && docker) {
+      guidance.push(`Docker 通道已就绪（${docker.version}）。若镜像尚未构建，先执行 docker build -f docker/Dockerfile -t lsp-harness/parflow-toolchain:3.15 docker`);
+    }
     if (blockers.length) {
       guidance.push(
         "本机缺少 ParFlow 编译工具链。推荐用 Docker 提供可复现环境（如 ghcr.io/parflow/parflow 或自编镜像），",
@@ -321,10 +353,13 @@ export class ParFlowAdapter implements ModelAdapter {
     const template = process.env.PARFLOW_BUILD_COMMAND ??
       `${q(process.env.PARFLOW_CMAKE ?? "cmake")} -S {source} -B {build} -DCMAKE_INSTALL_PREFIX={install} && ` +
       `${q(process.env.PARFLOW_CMAKE ?? "cmake")} --build {build} -j{jobs}`;
+    const installDir = path.join(buildDir, "install");
     const command = template
-      .replaceAll("{source}", q(sourceDir))
-      .replaceAll("{build}", q(buildDir))
-      .replaceAll("{install}", q(path.join(buildDir, "install")))
+      .replaceAll("{source}", qPath(this.cwd, sourceDir))
+      .replaceAll("{build}", qPath(this.cwd, buildDir))
+      .replaceAll("{install}", qPath(this.cwd, installDir))
+      // Bare host path: templates quote the whole -v argument themselves.
+      .replaceAll("{workspace}", this.cwd.replace(/\\/g, "/"))
       .replaceAll("{jobs}", String(jobs));
     if (opts.clean) await fs.rm(buildDir, { recursive: true, force: true }).catch(() => undefined);
 
@@ -332,9 +367,9 @@ export class ParFlowAdapter implements ModelAdapter {
       cwd: this.cwd,
       timeoutMs: 600_000,
       env: {
-        PF_SOURCE_DIR: sourceDir.replace(/\\/g, "/"),
-        PF_BUILD_DIR: buildDir.replace(/\\/g, "/"),
-        PF_INSTALL_DIR: path.join(buildDir, "install").replace(/\\/g, "/"),
+        PF_SOURCE_DIR: mappedPath(this.cwd, sourceDir),
+        PF_BUILD_DIR: mappedPath(this.cwd, buildDir),
+        PF_INSTALL_DIR: mappedPath(this.cwd, installDir),
         PF_JOBS: String(jobs),
       },
     });
@@ -388,14 +423,21 @@ export class ParFlowAdapter implements ModelAdapter {
     const prefix = path.basename(inputAbs).replace(/\.pf$/i, "");
     const before = new Set(await fs.readdir(workdir).catch(() => []));
 
+    const installDir = latestOk?.build_dir
+      ? path.join(path.resolve(this.cwd, latestOk.build_dir), "install")
+      : "";
+
     let command: string;
     if (process.env.PARFLOW_RUN_COMMAND) {
       command = process.env.PARFLOW_RUN_COMMAND
-        .replaceAll("{executable}", q(executable ?? ""))
+        .replaceAll("{executable}", qPath(this.cwd, executable ?? ""))
         .replaceAll("{prefix}", q(prefix))
         .replaceAll("{input}", q(rel(this.cwd, inputAbs)))
-        .replaceAll("{workdir}", q(workdir))
-        .replaceAll("{jobdir}", q(jobDir));
+        .replaceAll("{script}", qPath(this.cwd, inputAbs))
+        .replaceAll("{workdir}", qPath(this.cwd, workdir))
+        .replaceAll("{jobdir}", qPath(this.cwd, jobDir))
+        .replaceAll("{install}", qPath(this.cwd, installDir))
+        .replaceAll("{workspace}", this.cwd.replace(/\\/g, "/"));
     } else if (executable) {
       command = `${q(executable)} ${q(prefix)}`;
     } else {
@@ -409,11 +451,12 @@ export class ParFlowAdapter implements ModelAdapter {
       cwd: workdir,
       timeoutMs,
       env: {
-        PF_EXE: (executable ?? "").replace(/\\/g, "/"),
+        PF_EXE: mappedPath(this.cwd, executable ?? ""),
         PF_PREFIX: prefix,
-        PF_INPUT: inputAbs.replace(/\\/g, "/"),
-        PF_WORKDIR: workdir.replace(/\\/g, "/"),
-        PF_JOBDIR: jobDir.replace(/\\/g, "/"),
+        PF_INPUT: mappedPath(this.cwd, inputAbs),
+        PF_WORKDIR: mappedPath(this.cwd, workdir),
+        PF_JOBDIR: mappedPath(this.cwd, jobDir),
+        PF_INSTALL_DIR: mappedPath(this.cwd, installDir),
       },
     });
     const stdoutFile = path.join(jobDir, "stdout.log");
@@ -460,6 +503,7 @@ export class ParFlowAdapter implements ModelAdapter {
         PARFLOW_BUILD_COMMAND: Boolean(process.env.PARFLOW_BUILD_COMMAND),
         PARFLOW_RUN_COMMAND: Boolean(process.env.PARFLOW_RUN_COMMAND),
         PARFLOW_EXECUTABLE: Boolean(process.env.PARFLOW_EXECUTABLE),
+        PARFLOW_DOCKER_WORKSPACE: process.env.PARFLOW_DOCKER_WORKSPACE ?? null,
       },
     };
   }
@@ -481,7 +525,7 @@ export function registerModelTools(
 ): void {
   tools.register({
     name: "model_preflight",
-    description: "Check compiler/MPI/Docker/WSL prerequisites and environment overrides for a numerical model adapter.",
+    description: "Check compiler/MPI/Docker prerequisites, the Docker workspace mapping and environment overrides for a numerical model adapter.",
     parameters: {
       type: "object",
       properties: { model: { type: "string", description: "Adapter name (default: parflow)" } },
@@ -529,13 +573,13 @@ export function registerModelTools(
 
   tools.register({
     name: "model_run",
-    description: "Run a compiled ParFlow simulation from an input .pf file (prefix) and archive stdout/stderr and generated outputs.",
+    description: "Run a compiled ParFlow simulation from a .py/.tcl driver script or legacy .pf input, and archive stdout/stderr and generated outputs.",
     timeoutMs: 610_000,
     parameters: {
       type: "object",
       properties: {
         model: { type: "string", description: "Adapter name (default: parflow)" },
-        input: { type: "string", description: "Relative path to the ParFlow input .pf file inside the workspace" },
+        input: { type: "string", description: "Relative path to a ParFlow .py/.tcl driver script or .pf input inside the workspace" },
         label: { type: "string", description: "Optional scenario label" },
         timeout_ms: { type: "integer", description: "Run timeout in ms (default 600000, max 3600000)" },
       },
