@@ -16,3 +16,6 @@ corpus/05_Personal_Research/*
 !corpus/05_Personal_Research/README.md
 *.zip
 *.pdf
+
+# 模型源码解包、编译与作业产物（体积大且可复现）
+/models/

@@ -9,7 +9,7 @@
 - **扩展点走事件钩子**：`tool:before / tool:after / turn:before / turn:after`，核心循环保持稳定
 - **业务能力不侵入核心**：标签库、资料更新通道、数值模型编译运行均作为插件/工具接入
 
-详细范围与验收口径见 [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md)，标签体系见 [`docs/TAGDB.md`](docs/TAGDB.md)。
+详细范围与验收口径见 [`docs/REQUIREMENTS.md`](docs/REQUIREMENTS.md)，标签体系见 [`docs/TAGDB.md`](docs/TAGDB.md)，数值模型适配器见 [`docs/MODEL_ADAPTER.md`](docs/MODEL_ADAPTER.md)。
 
 ## 当前进度
 
@@ -17,7 +17,8 @@
 - ✅ Web UI + CLI 双入口，会话管理、流式输出、工具卡片、**执行轨迹视图**
 - ✅ 插件化 profile 与 append-only session log
 - ✅ 41 份官方资料的陆面过程标签库（7+2 维受控词表、溯源元数据、更新脚本与 3 个检索工具）
-- 🔜 阶段二：ParFlow + PF-CLM 编译运行、地下水 `ModelAdapter`、PostgreSQL 持久化与认证
+- ✅ 阶段二底座：`ModelAdapter` 统一接口 + ParFlow 适配器（预检、源码准备、编译、运行、作业归档 5 个工具）
+- 🔜 真实 ParFlow + PF-CLM 编译与示例算例（需 Linux/Docker/编译机）、地下水 `ModelAdapter`、PostgreSQL 持久化与认证
 
 ## 快速开始
 
@@ -25,7 +26,8 @@
 
 ```bash
 npm install
-npm run ui                      # Web UI: http://127.0.0.1:3000
+npm run ui                      # Web UI: http://127.0.0.1:3000（默认 research profile）
+RUNTIME_PROFILE=full npm run ui # 启用 ParFlow ModelAdapter 的 5 个工具
 npm start -- --api-key "sk-..." --model deepseek-chat   # 终端 CLI
 ```
 
@@ -64,6 +66,8 @@ npm run tagdb:build                       # 按陆面过程受控词表重建 co
 | `src/tools/knowledge.ts` | 3 个标签库工具（`search_library` / `get_source_detail` / `list_vocabulary`） |
 | `src/knowledge/tagdb.ts` | 陆面过程受控词表、规则打标、组合筛选 |
 | `src/knowledge/build_cli.ts` | `npm run tagdb:build` 构建器 |
+| `src/models/adapter.ts` | `ModelAdapter` 接口/注册表 + ParFlow 预检、编译、运行与归档实现 |
+| `src/models/zip.ts` | 零依赖 ZIP 读取器（防路径穿越与解压炸弹），用于官方源码包解包 |
 | `src/cli.ts` / `src/server.ts` | 两种入口，共用同一套插件运行时与 Agent |
 | `public/index.html` | 零依赖单页 UI（会话、流式消息、工具卡片、设置、执行轨迹） |
 | `corpus/` | 官方资料、清单、标签库与更新脚本 |
@@ -76,6 +80,6 @@ npm run tagdb:build                       # 按陆面过程受控词表重建 co
 |---|---|---|
 | `core` | `base` | 仅基础文件/命令工具，最小可运行闭环 |
 | `research` | `base` + `knowledge` | **默认**，加上陆面过程标签库检索工具 |
-| `full` | `base` + `knowledge` + `model-slot` | 预留数值模型编译/运行插件的装配位 |
+| `full` | `base` + `knowledge` + `model-slot` | 加上 ParFlow 预检/源码准备/编译/运行/状态 5 个工具 |
 
-通过 `createRuntime("core")` 或 `RUNTIME_PROFILE=core npm run ui` 切换。
+通过 `createRuntime("core")` 或 `RUNTIME_PROFILE=core npm run ui` 切换。阶段二适配器配置见 [`docs/MODEL_ADAPTER.md`](docs/MODEL_ADAPTER.md)。

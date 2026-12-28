@@ -2,6 +2,7 @@ import path from "node:path";
 import { ToolRegistry } from "./tools.ts";
 import { createBuiltinTools } from "./tools/builtins.ts";
 import { registerKnowledgeTools } from "./tools/knowledge.ts";
+import { createModelRegistry, registerModelTools } from "./models/adapter.ts";
 
 export type HookName = "turn:before" | "turn:after" | "tool:before" | "tool:after";
 export type HookHandler = (payload: Record<string, unknown>) => void;
@@ -74,7 +75,7 @@ export const PROFILES: Record<string, Profile> = {
   full: {
     name: "full",
     bundles: ["base", "knowledge", "model-slot"],
-    description: "Research profile plus the slot for ParFlow/PF-CLM model adapters",
+    description: "Research profile plus ParFlow/PF-CLM compile & run adapters",
   },
 };
 
@@ -100,9 +101,18 @@ const builtinPlugins: HarnessPlugin[] = [
   {
     name: "model-adapter-slot",
     bundle: "model-slot",
-    description: "Extension slot for ParFlow/PF-CLM compile & run adapters (stage 2)",
-    setup() {
-      // No tools yet; stage-2 ModelAdapter plugins register here.
+    description: "ModelAdapter registry slot (stage 2)",
+    setup(ctx) {
+      ctx.state.set("modelAdapters", createModelRegistry({ cwd: ctx.cwd, corpusRoot: ctx.corpusRoot }));
+    },
+  },
+  {
+    name: "parflow-adapter",
+    bundle: "model-slot",
+    description: "ParFlow/PF-CLM preflight, source prepare, compile, run and status tools",
+    setup(ctx) {
+      const registry = ctx.state.get("modelAdapters") as ReturnType<typeof createModelRegistry>;
+      registerModelTools(ctx.tools, registry);
     },
   },
 ];
